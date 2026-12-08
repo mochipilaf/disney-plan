@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Disney Plan</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f5f3fb;--card:#fff;--ink:#1f2142;--sub:#6b6e8f;--line:#dcdcf0;--accent:#3b4cca;--dpa:#3b4cca;--ride:#0e8a7d;--show:#c2418f;--meal:#d9822b;--other:#7a7d99;--shadow:0 2px 10px rgba(40,40,100,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#14152b;--card:#1f2142;--ink:#f0f0ff;--sub:#9fa3cc;--line:#34376a;--accent:#8c9aff;--dpa:#8c9aff;--ride:#4fd1bf;--show:#ff7fc4;--meal:#ffb066;--other:#9fa3cc;--shadow:0 2px 10px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<style>
+.wrap{max-width:520px;margin:0 auto;padding:0 14px}
+header{padding:22px 2px 10px}
+h1{font-size:22px;margin:0;letter-spacing:.02em}
+.sub{color:var(--sub);font-size:13px;margin-top:4px}
+.chip{display:inline-block;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--sub);margin-top:8px}
+.chip.on{color:var(--ride);border-color:var(--ride)}
+.tabs{display:flex;gap:8px;margin:12px 0 10px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.tab{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 0;font-size:16px;font-weight:700;cursor:pointer}
+.tab small{display:block;font-weight:500;font-size:11px;color:var(--sub)}
+.tab[aria-selected=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tab[aria-selected=true] small{color:#e6e9ff}
+.hint{font-size:12px;color:var(--sub);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:9px 12px;line-height:1.6}
+.notice{font-size:12px;line-height:1.6;margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(194,65,143,.10);color:var(--ink)}
+.notice a{color:var(--accent);font-weight:600}
+#list{margin:14px 0 0;padding:0;list-style:none;position:relative}
+#list::before{content:"";position:absolute;left:55px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.row{display:flex;gap:10px;margin-bottom:10px;position:relative}
+.time{width:46px;flex:none;text-align:right;font-weight:700;font-size:15px;padding-top:14px;font-variant-numeric:tabular-nums}
+.time small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
+.time.tbd{color:var(--sub);font-weight:500;font-size:12px;padding-top:16px}
+.dot{position:absolute;left:51px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--k,var(--other));border:2px solid var(--bg)}
+.card{flex:1;min-width:0;margin-left:14px;background:var(--card);border-radius:14px;padding:11px 12px 11px 14px;box-shadow:var(--shadow);border-left:5px solid var(--k);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;position:relative;transition:transform .18s ease,box-shadow .18s;-webkit-touch-callout:none}
+.card.lift{transition:none;z-index:10;box-shadow:0 14px 30px rgba(0,0,0,.30);opacity:.96}
+.row.drop-target .card{outline:2px dashed var(--accent);outline-offset:3px}
+.row.drop-target .time{color:var(--accent)}
+.card.drag{transition:none;box-shadow:0 8px 22px rgba(0,0,0,.22)}
+.card.flash{animation:fl .6s ease}
+@keyframes fl{0%{background:rgba(59,76,202,.22)}100%{background:var(--card)}}
+.badge{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--k);border-radius:6px;padding:2px 7px;margin-bottom:5px}
+.title{font-size:15.5px;font-weight:700;line-height:1.4;word-break:break-word}
+.note{font-size:12px;color:var(--sub);margin-top:4px;line-height:1.5;word-break:break-word}
+.pin{position:absolute;right:10px;top:10px;font-size:11px;color:var(--sub)}
+.arrows{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+.arrows button{border:1px solid var(--line);background:var(--bg);color:var(--sub);border-radius:8px;width:28px;height:28px;font-size:12px;cursor:pointer}
+@media (hover:none){.arrows{display:none}}
+.row[data-area]{--k:var(--ac)}
+.badge i{font-style:normal;font-weight:500;opacity:.92}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.legend span{font-size:11px;color:#fff;border-radius:6px;padding:2px 8px;font-weight:600}
+.warn{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#d6403f;border-radius:6px;padding:2px 7px;margin-left:6px}
+.card.closed{outline:2px solid #d6403f;outline-offset:-2px}
+.closed-box{margin-top:18px;background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.closed-box h3{margin:0 0 8px;font-size:14px}
+.closed-box ul{list-style:none;margin:0;padding:0}
+.closed-box li{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.closed-box li:first-child{border-top:0}
+.closed-box .dotc{width:10px;height:10px;border-radius:50%;flex:none}
+.closed-box .per{color:var(--sub);font-size:12px;margin-left:auto}
+.k-dpa{--k:var(--dpa)}.k-ride{--k:var(--ride)}.k-show{--k:var(--show)}.k-meal{--k:var(--meal)}.k-other{--k:var(--other)}
+.fab{position:fixed;right:max(18px,calc(50% - 242px));bottom:calc(20px + env(safe-area-inset-bottom));background:var(--accent);color:#fff;border:0;border-radius:99px;padding:14px 20px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;z-index:6}
+.ov{position:fixed;inset:0;background:rgba(10,10,30,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.ov.open{display:flex}
+.sheet{width:100%;max-width:520px;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h2{font-size:16px;margin:0 0 12px}
+.sheet label{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.sheet input,.sheet select,.sheet textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.sheet textarea{min-height:64px;resize:vertical}
+.trow{display:flex;gap:8px}
+.trow input{flex:1}
+.btns{display:flex;gap:8px;margin-top:16px}
+.btns button{flex:1;border:0;border-radius:12px;padding:12px 0;font-size:15px;font-weight:700;cursor:pointer}
+.b-save{background:var(--accent);color:#fff}
+.b-cancel{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)!important}
+.b-del{background:transparent;color:#d6403f;border:1.5px solid #d6403f!important;flex:.7!important}
+.b-clr{flex:none!important;padding:0 14px!important;background:var(--bg);color:var(--sub);border:1.5px solid var(--line)!important;font-size:13px!important}
+.nav{display:flex;gap:6px;position:sticky;top:0;z-index:7;background:var(--bg);padding:8px 0 10px;margin-top:4px}
+.nav button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 0;font-size:15px;font-weight:700;cursor:pointer}
+.nav button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.m-search{width:100%;font:inherit;font-size:16px;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chips button{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:#fff}
+.m-opts{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--sub);margin:8px 0;flex-wrap:wrap}
+.m-opts select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.photo{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin:10px 0}
+.photo h3{margin:0 0 6px;font-size:14px}
+.photo .pbtn{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.photo input{display:none}
+.photo img{max-width:120px;max-height:120px;border-radius:10px;display:block;margin-top:8px;object-fit:cover}
+.photo .pres{font-size:13px;margin-top:8px;line-height:1.6;white-space:pre-wrap}
+.m-count{font-size:12px;color:var(--sub);margin:6px 0}
+.mi{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow);border-left:5px solid var(--c,var(--other))}
+.mi.hit{outline:2px solid var(--accent)}
+.mi .mn{font-weight:700;font-size:14.5px;line-height:1.4}
+.mi .mp{font-weight:700;color:var(--accent);font-size:14px;margin-top:2px}
+.mi .ms{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.mi .ms span{font-size:11px;color:#fff;border-radius:6px;padding:2px 7px}
+.mi .mk{font-size:10.5px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:500;vertical-align:1px}
+.mi a{display:inline-block;margin-top:7px;font-size:12.5px;color:var(--accent);font-weight:600;text-decoration:none}
+.mi .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.mi .acts button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
+.mi .acts button.on{background:#f5b800;border-color:#f5b800;color:#3a2a00}
+.mi .acts a{margin-top:0}
+.mapov{position:fixed;inset:0;background:rgba(10,10,30,.55);display:none;align-items:center;justify-content:center;z-index:30;padding:12px}
+.mapov.open{display:flex}
+.mapbox{background:var(--card);border-radius:18px;width:100%;max-width:520px;padding:14px;max-height:94vh;overflow:auto}
+.mapbox h3{margin:0 0 2px;font-size:15px}
+.mapbox .msub{font-size:12px;color:var(--sub);margin-bottom:8px}
+.mapbox svg{width:100%;height:auto;display:block;border-radius:12px;background:#dfeee0}
+@media (prefers-color-scheme:dark){.mapbox svg{background:#22362a}}
+.mapbox .mclose{margin-top:10px;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 0;font-size:15px;font-weight:700;cursor:pointer}
+.mapbox .mlist{font-size:12.5px;margin-top:8px;line-height:1.7}
+@keyframes pulse{0%{r:7;opacity:.9}100%{r:18;opacity:0}}
+.pulse{animation:pulse 1.4s ease-out infinite}
+footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-height:1.7}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>✨ Disney Day Plan</h1>
+    <div class="sub">東京ディズニーランド ｜ 2人のスケジュール</div>
+    <span class="chip" id="sync">接続中…</span>
+    <a class="chip" id="sh-line" href="#" target="_blank" rel="noopener" style="background:#06c755;color:#fff;border-color:#06c755;text-decoration:none;margin-left:6px">LINEで相手に送る</a>
+    <button class="chip" id="sh-copy" type="button" style="cursor:pointer;margin-left:4px;background:var(--card)">🔗 URLコピー</button>
+  </header>
+
+  <div class="nav"><button id="nv-plan" aria-pressed="true">📅 予定</button><button id="nv-menu" aria-pressed="false">🍴 メニュー検索</button></div>
+  <div id="v-plan">
+  <div class="tabs" role="tablist" id="tabs" style="display:none"></div>
+  <div class="hint">✋ <b>長押しして上下にドラッグ</b>で好きな時間の枠へ移動。<br>👆 <b>右スワイプ＝1つ下と入れ替え</b>／<b>左スワイプ＝1つ上と入れ替え</b>。<br>時間の枠はそのままで中身が動きます（ショーは時間固定）。タップで編集。</div>
+  <div class="notice" id="notice"></div>
+
+  <div class="legend" id="legend"></div>
+  <ul id="list"></ul>
+  <div class="closed-box"><h3>🚧 休止中のアトラクション（この日は乗れません）</h3><ul id="closed"></ul>
+    <h3 style="margin-top:14px">🍽 休止中のレストラン</h3><ul id="closedR"></ul>
+    <div style="font-size:11px;color:var(--sub);margin-top:8px">公式の休止情報（2026/12/8時点）より。変更される場合があります。</div></div>
+  <footer>時間は仮置きです。DPAの購入時間が決まったら、カードをタップして書き換えてください。<br>このページのURLを開いた人どうしで、予定とブックマークが自動で同期します（ログイン不要）。URLを知っていれば誰でも編集できるので、相手以外には送らないでください。</footer>
+  </div>
+  <div id="v-menu" hidden>
+    <input class="m-search" id="m-q" type="search" placeholder="🔍 メニュー名・お店で検索（例：チュロス、カレー）" autocomplete="off">
+    <div class="chips" id="m-kind"></div>
+    <div class="chips" id="m-area"></div>
+    <div class="m-opts">
+      <label>並び順 <select id="m-sort"><option value="">エリア順</option><option value="asc">安い順</option><option value="desc">高い順</option></select></label>
+      <label><input type="checkbox" id="m-plain"> 定番ドリンク（コーラ等）も表示</label>
+      <label><input type="checkbox" id="m-fav"> ★ブックマークだけ</label>
+    </div>
+    <div class="photo" id="m-share">
+      <h3>★ ブックマークを相手に送る</h3>
+      <div style="font-size:12px;color:var(--sub);margin-bottom:8px">ブックマークは同じURLを開いている2人で自動で同期します。別の予定表を使っている人に送りたいときだけ、ここから送れます。</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <a class="pbtn" id="fs-line" href="#" target="_blank" rel="noopener" style="background:#06c755;text-decoration:none">LINEで送る</a>
+        <button class="pbtn" id="fs-copy" type="button" style="border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">🔗 リンクをコピー</button>
+      </div>
+      <input id="fs-url" readonly style="display:none;width:100%;margin-top:8px;font-size:13px;padding:8px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">
+      <div class="pres" id="fs-msg"></div>
+    </div>
+    <div class="m-count" id="m-count">読み込み中…</div>
+    <div id="m-list"></div>
+    <footer>公式サイトの各レストランの店舗メニュー（2026/12/8時点）より。メニュー・価格は変わることがあります。<br>写真は「公式の写真」から公式サイトで見られます。休止中・時期外の店（フードワゴン、ポリネシアンテラス等）は含めていません。</footer>
+  </div>
+</div>
+
+<button class="fab" id="add" data-plan>＋ 予定を追加</button>
+
+<div class="mapov" id="mapov" role="dialog" aria-modal="true" aria-labelledby="map-t"><div class="mapbox">
+  <h3 id="map-t">🗺 どこにある？</h3><div class="msub" id="map-s"></div>
+  <div id="map-svg"></div>
+  <div class="mlist" id="map-l"></div>
+  <div style="font-size:11px;color:var(--sub);margin-top:6px">位置はおおよそです（公式マップではなく簡略図）。</div>
+  <button class="mclose" id="map-x" type="button">閉じる</button>
+</div></div>
+<div class="ov" id="ov">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <h2 id="sh-t">予定を編集</h2>
+    <label for="f-kind">種類</label>
+    <select id="f-kind">
+      <option value="dpa">DPA アトラクション</option>
+      <option value="ride">アトラクション</option>
+      <option value="show">ショー / パレード</option>
+      <option value="meal">食事</option>
+      <option value="other">その他</option>
+    </select>
+    <div id="w-att"><label for="f-att" id="l-att">アトラクション（選択）</label><select id="f-att"></select></div>
+    <div id="w-area"><label for="f-area">エリア（色が変わります）</label>
+    <select id="f-area"></select></div>
+    <div id="w-title"><label for="f-title" id="l-title">タイトル</label>
+    <input id="f-title" maxlength="60"></div>
+    <label for="f-time">時間</label>
+    <div class="trow"><input id="f-time" type="time"><button class="b-clr btn-like" id="f-clr" type="button" style="border-radius:10px;cursor:pointer">未定にする</button></div>
+    <label for="f-dur">所要時間</label>
+    <select id="f-dur"><option value="0">未設定</option><option value="15">15分</option><option value="30">30分</option><option value="45">45分</option><option value="60">60分</option><option value="90">90分</option><option value="120">120分</option></select>
+    <label for="f-note">メモ</label>
+    <textarea id="f-note" maxlength="200"></textarea>
+    <div class="btns">
+      <button class="b-del" id="f-del" type="button">削除</button>
+      <button class="b-cancel" id="f-cancel" type="button">キャンセル</button>
+      <button class="b-save" id="f-save" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---- room + Firebase ---- */
+function rid(){var a="abcdefghijkmnpqrstuvwxyz23456789",s="";var r=new Uint8Array(22);(window.crypto||window.msCrypto).getRandomValues(r);for(var i=0;i<r.length;i++)s+=a[r[i]%a.length];return s;}
+var ROOM=null;
+try{ROOM=new URLSearchParams(location.search).get("r");}catch(e){}
+if(!ROOM||!/^[a-z0-9]{20,40}$/.test(ROOM)){try{ROOM=localStorage.getItem("disney-room");}catch(e){}}
+if(!ROOM||!/^[a-z0-9]{20,40}$/.test(ROOM))ROOM=rid();
+try{localStorage.setItem("disney-room",ROOM);}catch(e){}
+try{var u=new URL(location.href);if(u.searchParams.get("r")!==ROOM){u.searchParams.set("r",ROOM);history.replaceState(null,"",u.toString());}}catch(e){}
+var SHARE_URL=location.origin+location.pathname+"?r="+ROOM;
+var dbP=null;
+function getDB(){
+  if(dbP)return dbP;
+  dbP=new Promise(function(res){
+    try{
+      var cfg=window.FIREBASE_CONFIG;
+      if(!window.firebase||!cfg||!cfg.projectId||cfg.projectId==="REPLACE_ME"){res(null);return;}
+      if(!firebase.apps.length)firebase.initializeApp(cfg);
+      var fs=firebase.firestore();
+      res({doc:function(p){return fs.doc("rooms/"+ROOM+"/"+p);}});
+    }catch(e){res(null);}
+  });
+  return dbP;
+}
+var DAYS=[{k:"main",l:"",w:""}];
+var KINDS={dpa:"DPA",ride:"アトラクション",show:"ショー/パレード",meal:"食事",other:"その他"};
+var AREAS={wb:{n:"ワールドバザール",c:"#e8606c"},ad:{n:"アドベンチャーランド",c:"#2e7d1e"},wl:{n:"ウエスタンランド",c:"#7a4a24"},cc:{n:"クリッターカントリー",c:"#1ba0e0"},fl:{n:"ファンタジーランド",c:"#a0198f"},tt:{n:"トゥーンタウン",c:"#f08a00"},tm:{n:"トゥモローランド",c:"#1f5fb0"}};
+var CLOSED=[
+ {key:"ホーンテッドマンション",area:"fl",per:"1/8〜2/4"},
+ {key:"スプラッシュ・マウンテン",area:"cc",per:"1/7〜2/4"},
+ {key:"ピーターパン空の旅",area:"fl",per:"1/6〜2/2"},
+ {key:"ジャングルクルーズ：ワイルドライフ・エクスペディション",area:"ad",per:"1/6〜3/31"},
+ {key:"シンデレラのフェアリーテイル・ホール",area:"fl",per:"2026/10/1〜未定"},
+ {key:"スイスファミリー・ツリーハウス",area:"ad",per:"2022/4/1〜未定"}
+];
+var ATTR=[
+ {n:"オムニバス",a:"wb"},
+ {n:"ジャングルクルーズ：ワイルドライフ・エクスペディション",a:"ad"},
+ {n:"魅惑のチキルーム：スティッチ・プレゼンツ“アロハ・エ・コモ・マイ！”",a:"ad"},
+ {n:"ウエスタンリバー鉄道",a:"ad"},
+ {n:"カリブの海賊",a:"ad"},
+ {n:"スイスファミリー・ツリーハウス",a:"ad"},
+ {d:1,n:"ビッグサンダー・マウンテン",a:"wl"},
+ {n:"蒸気船マークトウェイン号",a:"wl"},
+ {n:"トム・ソーヤ島いかだ",a:"wl"},
+ {n:"カントリーベア・シアター",a:"wl"},
+ {d:1,n:"スプラッシュ・マウンテン",a:"cc"},
+ {n:"ビーバーブラザーズのカヌー探険",a:"cc"},
+ {d:1,n:"ホーンテッドマンション",a:"fl"},
+ {d:1,n:"プーさんのハニーハント",a:"fl"},
+ {d:1,n:"美女と野獣“魔法のものがたり”",a:"fl"},
+ {n:"イッツ・ア・スモールワールド",a:"fl"},
+ {n:"ピーターパン空の旅",a:"fl"},
+ {n:"白雪姫と七人のこびと",a:"fl"},
+ {n:"ピノキオの冒険旅行",a:"fl"},
+ {n:"空飛ぶダンボ",a:"fl"},
+ {n:"キャッスルカルーセル",a:"fl"},
+ {n:"アリスのティーパーティー",a:"fl"},
+ {n:"ミッキーのフィルハーマジック",a:"fl"},
+ {n:"シンデレラのフェアリーテイル・ホール",a:"fl"},
+ {n:"ロジャーラビットのカートゥーンスピン",a:"tt"},
+ {n:"ガジェットのゴーコースター",a:"tt"},
+ {n:"チップとデールのツリーハウス",a:"tt"},
+ {n:"ドナルドのボート",a:"tt"},
+ {n:"ミッキーの家とミート・ミッキー",a:"tt"},
+ {n:"ミニーの家",a:"tt"},
+ {n:"スター・ツアーズ：ザ・アドベンチャーズ・コンティニュー",a:"tm"},
+ {d:1,n:"モンスターズ・インク\"ライド&ゴーシーク!\"",a:"tm"},
+ {n:"スティッチ・エンカウンター",a:"tm"},
+ {d:1,n:"ベイマックスのハッピーライド",a:"tm"}
+];
+var REST=[
+ {n:"アイスクリームコーン",a:"wb"},{n:"イーストサイド・カフェ",a:"wb"},{n:"グレートアメリカン・ワッフルカンパニー",a:"wb"},{n:"スウィートハート・カフェ",a:"wb"},{n:"センターストリート・コーヒーハウス",a:"wb"},{n:"リフレッシュメントコーナー",a:"wb"},{n:"れすとらん北齋",a:"wb"},
+ {n:"カフェ・オーリンズ",a:"ad"},{n:"クリスタルパレス・レストラン",a:"ad"},{n:"ザ・ガゼーボ",a:"ad"},{n:"スキッパーズ・ギャレー",a:"ad"},{n:"スクウィーザーズ・トロピカル・ジュースバー",a:"ad"},{n:"チャイナボイジャー",a:"ad"},{n:"パークサイドワゴン",a:"ad"},{n:"ブルーバイユー・レストラン",a:"ad"},{n:"フレッシュフルーツオアシス",a:"ad"},{n:"ボイラールーム・バイツ",a:"ad"},{n:"ポリネシアンテラス・レストラン",a:"ad"},{n:"ロイヤルストリート・ベランダ",a:"ad"},
+ {n:"カウボーイ・クックハウス",a:"wl"},{n:"キャンプ・ウッドチャック・キッチン",a:"wl"},{n:"ザ・ダイヤモンドホースシュー",a:"wl"},{n:"ハングリーベア・レストラン",a:"wl"},{n:"プラザパビリオン・レストラン",a:"wl"},{n:"ペコスビル・カフェ",a:"wl"},
+ {n:"グランマ・サラのキッチン",a:"cc"},{n:"ラケッティのラクーンサルーン",a:"cc"},
+ {n:"キャプテンフックス・ギャレー",a:"fl"},{n:"クイーン・オブ・ハートのバンケットホール",a:"fl"},{n:"トルバドールタバン",a:"fl"},{n:"ビレッジペイストリー",a:"fl"},{n:"マジカルマーケット",a:"fl"},{n:"ラ・タベルヌ・ド・ガストン",a:"fl"},{n:"ル・フウズ",a:"fl"},{n:"ル・プティポッパー",a:"fl"},
+ {n:"トゥーントーン・トリート",a:"tt"},{n:"トゥーンポップ",a:"tt"},{n:"ヒューイ・デューイ・ルーイのグッドタイム・カフェ",a:"tt"},{n:"ポップ・ア・ロット・ポップコーン",a:"tt"},{n:"ミッキーのトレーラー",a:"tt"},
+ {n:"ソフトランディング",a:"tm"},{n:"トゥモローランド・テラス",a:"tm"},{n:"パン・ギャラクティック・ピザ・ポート",a:"tm"},{n:"ビッグポップ",a:"tm"},{n:"プラズマ・レイズ・ダイナー",a:"tm"},{n:"ポッピングステーション",a:"tm"}
+];
+var RCLOSED=[
+ {key:"ソフトランディング",area:"tm",per:"〜2027/3/31"},
+ {key:"フレッシュフルーツオアシス",area:"ad",per:"2026/12/1〜2027/2/28"},
+ {key:"パン・ギャラクティック・ピザ・ポート",area:"tm",per:"2026/12/1〜2027/3/16"}
+];
+function isRClosed(t){for(var i=0;i<RCLOSED.length;i++){if(t.indexOf(RCLOSED[i].key)>=0)return true;}return false;}
+var CKEYS=["ホーンテッド","スプラッシュ","ピーターパン","ジャングルクルーズ","フェアリーテイル・ホール","ツリーハウス"];
+function isClosed(t){for(var i=0;i<CKEYS.length;i++){if(t.indexOf(CKEYS[i])>=0)return true;}return false;}
+var LSKEY="disney-plan-v5";
+var seq=0;
+function nid(){return "i"+Date.now().toString(36)+(seq++);}
+function defaults(){return [
+  {id:"p0",kind:"other",title:"開園・入園",time:"09:00",dur:30,note:"公式カレンダー上は9:00〜21:00"},
+  {id:"a1",kind:"meal",title:"ランチ",time:"09:30",dur:30,note:""},
+  {id:"a2",kind:"dpa",title:"モンスターズ・インク\"ライド&ゴーシーク!\"",area:"tm",time:"10:30",dur:30,note:"DPA"},
+  {id:"s1",kind:"show",title:"ニューイヤーズ・グリーティング",time:"11:20",dur:25,note:"1/1〜1/11の限定。去年の実績は11:20と15:25の1日2回（今年の時間は予想）"},
+  {id:"m1",kind:"other",title:"自由時間",time:"12:00",dur:60,note:""},
+  {id:"a3",kind:"ride",title:"ビーバーブラザーズのカヌー探険",area:"cc",time:"13:30",dur:30,note:""},
+  {id:"o2",kind:"other",title:"おやつ・休憩",time:"14:30",dur:45,note:"グリーティングの2回目（去年15:25）に変えてもOK"},
+  {id:"o3",kind:"other",title:"自由時間（乗りたいものを追加）",time:"16:00",dur:120,note:""},
+  {id:"m2",kind:"meal",title:"ディナー",time:"18:00",dur:60,note:""},
+  {id:"s2",kind:"show",title:"エレクトリカルパレード・ドリームライツ",time:"19:35",dur:45,note:"夜のパレード。去年1月は19:35ごろ（今年の時間は予想）"},
+  {id:"s3",kind:"show",title:"花火「ニューデイ、ニュードリームス」",time:"20:30",dur:5,note:"1/11まで。去年は20:30。去年のランドは1/9が休止だったので要確認"},
+  {id:"a4",kind:"dpa",title:"プーさんのハニーハント",area:"fl",time:"20:40",dur:20,note:"DPA。閉園21:00前の最後の枠。遅い時間のDPAが残っているかアプリで確認"}
+];}
+function clean(o){
+  var k=KINDS[o&&o.kind]?o.kind:"other";
+  var t=String((o&&o.time)||"");
+  if(!/^\d{2}:\d{2}$/.test(t))t="";
+  var d=parseInt(o&&o.dur,10);if(!(d>0))d=0;if(d>600)d=600;
+  var ar=AREAS[o&&o.area]?o.area:"";
+  return {id:String((o&&o.id)||nid()).slice(0,30),area:ar,dur:d,kind:k,title:String((o&&o.title)||"").slice(0,60),time:t,note:String((o&&o.note)||"").slice(0,200)};
+}
+var state={},cur=DAYS[0].k,docs={},timers={},busy=false,flashIds=[],editing=null;
+DAYS.forEach(function(d){state[d.k]=defaults();});
+try{var raw=JSON.parse(localStorage.getItem(LSKEY)||"null");if(raw){DAYS.forEach(function(d){if(Array.isArray(raw[d.k]))state[d.k]=raw[d.k].map(clean);});}}catch(e){}
+
+var $=function(id){return document.getElementById(id);};
+function h(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+
+function sortTimed(items){
+  var idx=[];items.forEach(function(it,i){if(it.time)idx.push(i);});
+  var vals=idx.map(function(i){return items[i];}).sort(function(a,b){return a.time<b.time?-1:a.time>b.time?1:0;});
+  idx.forEach(function(ix,n){items[ix]=vals[n];});
+}
+
+function save(k){
+  try{localStorage.setItem(LSKEY,JSON.stringify(state));}catch(e){}
+  if(!docs[k])return;
+  clearTimeout(timers[k]);
+  timers[k]=setTimeout(function(){
+    try{docs[k].set({items:state[k]}).catch(function(){setSync(false);});}catch(e){setSync(false);}
+  },400);
+}
+
+function setSync(on){
+  var c=$("sync");
+  c.textContent=on?"● 同期中":"この端末のみ保存（未接続）";
+  c.className="chip"+(on?" on":"");
+}
+
+function move(i,dir){
+  var items=state[cur];
+  if(items[i].kind==="show")return false;
+  var j=i+dir;
+  while(j>=0&&j<items.length&&items[j].kind==="show")j+=dir;
+  if(j<0||j>=items.length)return false;
+  ["kind","title","note","area"].forEach(function(f){var t=items[i][f];items[i][f]=items[j][f];items[j][f]=t;});
+  flashIds=[items[i].id,items[j].id];
+  save(cur);render();
+  return true;
+}
+
+function card(it,i){
+  var row=h("li","row k-"+it.kind);
+  var useArea=it.area&&it.kind!=="show"&&AREAS[it.area];
+  if(useArea){row.setAttribute("data-area",it.area);row.style.setProperty("--ac",AREAS[it.area].c);}
+  var closedNow=it.kind==="meal"?isRClosed(it.title):(it.kind!=="show"&&isClosed(it.title));
+  var tm=h("div","time"+(it.time?"":" tbd"),it.time||"時間未定");
+  if(it.time&&it.dur){var m=parseInt(it.time.slice(0,2),10)*60+parseInt(it.time.slice(3),10)+it.dur;var e=Math.min(m,1439);tm.appendChild(h("small",null,"〜"+("0"+Math.floor(e/60)).slice(-2)+":"+("0"+e%60).slice(-2)));}
+  row.appendChild(tm);
+  row.appendChild(h("span","dot"));
+  var c=h("div","card"+(flashIds.indexOf(it.id)>=0?" flash":"")+(closedNow?" closed":""));
+  var bd=h("span","badge",KINDS[it.kind]);
+  if(useArea){bd.appendChild(h("i",null,"・"+AREAS[it.area].n));}
+  c.appendChild(bd);
+  if(closedNow)c.appendChild(h("span","warn","⚠ 休止中（要変更）"));
+  c.appendChild(h("div","title",it.title||"（無題）"));
+  if(it.note)c.appendChild(h("div","note",it.note));
+  if(it.kind==="show"){c.appendChild(h("span","pin","🔒 時間固定"));}
+  else{
+    var ar=h("div","arrows");
+    var up=h("button",null,"▲"),dn=h("button",null,"▼");
+    up.setAttribute("aria-label","上と入れ替え");dn.setAttribute("aria-label","下と入れ替え");
+    up.addEventListener("click",function(e){e.stopPropagation();move(i,-1);});
+    dn.addEventListener("click",function(e){e.stopPropagation();move(i,1);});
+    ar.appendChild(up);ar.appendChild(dn);c.appendChild(ar);
+  }
+  bindSwipe(c,it,i);
+  row.appendChild(c);
+  return row;
+}
+
+var drag=null,fromMenu=false;
+document.addEventListener("touchmove",function(e){if(drag)e.preventDefault();},{passive:false});
+function moveTo(i,j){
+  var items=state[cur],slots=[];
+  items.forEach(function(it,k){if(it.kind!=="show")slots.push(k);});
+  var pi=slots.indexOf(i),pj=slots.indexOf(j);
+  if(pi<0||pj<0||pi===pj)return;
+  var F=["kind","title","note","area"];
+  var contents=slots.map(function(k){var o={};F.forEach(function(f){o[f]=items[k][f];});return o;});
+  var mv=contents.splice(pi,1)[0];contents.splice(pj,0,mv);
+  slots.forEach(function(k,n){F.forEach(function(f){items[k][f]=contents[n][f];});});
+  flashIds=[items[j].id];
+  save(cur);render();
+}
+function dropTarget(y){
+  var rows=document.querySelectorAll("#list > li"),best=-1,bd=1e9;
+  Array.prototype.forEach.call(rows,function(r,k){
+    if(state[cur][k]&&state[cur][k].kind==="show")return;
+    var rc=r.getBoundingClientRect(),m=rc.top+rc.height/2,d=Math.abs(y-m);
+    if(d<bd){bd=d;best=k;}
+  });
+  return best;
+}
+function bindSwipe(c,it,i){
+  var sx=0,sy=0,dx=0,active=false,moved=false,pid=null,lp=null,startTop=0;
+  c.addEventListener("contextmenu",function(e){e.preventDefault();});
+  c.addEventListener("pointerdown",function(e){
+    if(e.target.closest&&e.target.closest(".arrows"))return;
+    active=true;moved=false;sx=e.clientX;sy=e.clientY;dx=0;pid=e.pointerId;
+    clearTimeout(lp);
+    if(it.kind!=="show"){
+      lp=setTimeout(function(){
+        if(!active||moved)return;
+        drag={i:i,y0:sy};active=false;busy=true;
+        startTop=c.parentNode.getBoundingClientRect().top;
+        try{c.setPointerCapture(pid);}catch(_){}
+        c.classList.add("lift");c.style.transform="scale(1.03)";
+        try{navigator.vibrate&&navigator.vibrate(25);}catch(_){}
+      },420);
+    }
+  });
+  c.addEventListener("pointermove",function(e){
+    if(e.pointerId!==pid)return;
+    if(drag&&drag.i===i){
+      var top=c.parentNode.getBoundingClientRect().top;
+      var dy=(e.clientY-drag.y0)-(top-startTop);
+      c.style.transform="translateY("+dy+"px) scale(1.03)";
+      if(e.clientY<80)window.scrollBy(0,-12);else if(e.clientY>window.innerHeight-120)window.scrollBy(0,12);
+      var t=dropTarget(e.clientY);
+      Array.prototype.forEach.call(document.querySelectorAll("#list > li"),function(r,k){r.classList.toggle("drop-target",k===t&&k!==i);});
+      drag.t=t;return;
+    }
+    if(!active)return;
+    var mx=e.clientX-sx,my=e.clientY-sy;
+    if(!moved){
+      if(Math.abs(mx)>10||Math.abs(my)>10)clearTimeout(lp);
+      if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){active=false;return;}
+      if(Math.abs(mx)>10){moved=true;busy=true;try{c.setPointerCapture(pid);}catch(_){}c.classList.add("drag");}
+    }
+    if(moved&&it.kind!=="show"){dx=Math.max(-140,Math.min(140,mx));c.style.transform="translateX("+dx+"px)";}
+  });
+  function end(e,cancel){
+    clearTimeout(lp);
+    if(drag&&drag.i===i){
+      var t=drag.t;drag=null;busy=false;
+      c.classList.remove("lift");c.style.transform="";
+      Array.prototype.forEach.call(document.querySelectorAll("#list > li.drop-target"),function(r){r.classList.remove("drop-target");});
+      if(!cancel&&t!=null&&t>=0&&t!==i)moveTo(i,t);else render();
+      return;
+    }
+    if(!active&&!moved)return;
+    var wasMoved=moved;active=false;moved=false;busy=false;
+    c.classList.remove("drag");c.style.transform="";
+    if(cancel)return;
+    if(wasMoved){
+      if(it.kind!=="show"&&Math.abs(dx)>=70){if(!move(i,dx>0?1:-1)){c.animate&&c.animate([{transform:"translateX("+dx*.3+"px)"},{transform:"translateX(0)"}],{duration:200});}}
+    }else{openSheet(i);}
+  }
+  c.addEventListener("pointerup",function(e){if(e.pointerId===pid)end(e,false);});
+  c.addEventListener("pointercancel",function(e){end(e,true);});
+}
+
+function render(){
+  var list=$("list");list.textContent="";
+  state[cur].forEach(function(it,i){list.appendChild(card(it,i));});
+  flashIds=[];
+  var lg=$("legend");lg.textContent="";
+  Object.keys(AREAS).forEach(function(k){var sp=h("span",null,AREAS[k].n);sp.style.background=AREAS[k].c;lg.appendChild(sp);});
+  var cl=$("closed");cl.textContent="";
+  CLOSED.forEach(function(c){var li=h("li");var d=h("span","dotc");d.style.background=AREAS[c.area].c;li.appendChild(d);li.appendChild(h("span",null,c.key));li.appendChild(h("span","per",c.per));cl.appendChild(li);});
+  var cr=$("closedR");cr.textContent="";
+  RCLOSED.forEach(function(c){var li=h("li");var d=h("span","dotc");d.style.background=AREAS[c.area].c;li.appendChild(d);li.appendChild(h("span",null,c.key));li.appendChild(h("span","per",c.per));cr.appendChild(li);});
+  var tabs=$("tabs");
+  Array.prototype.forEach.call(tabs.children,function(b){b.setAttribute("aria-selected",b.dataset.k===cur?"true":"false");});
+  var n=$("notice");n.textContent="";
+  n.appendChild(document.createTextNode("📅 ショー・パレードの時間は去年の実績からの予想です。1月分の公式スケジュールが出たら、カードをタップして直してください。 "));
+  var a=h("a",null,"公式パレード/ショー");
+  a.href="https://www.tokyodisneyresort.jp/tdl/show.html";
+  a.target="_blank";a.rel="noopener";
+  n.appendChild(a);
+}
+
+function buildTabs(){
+  var tabs=$("tabs");
+  DAYS.forEach(function(d){
+    var b=h("button","tab");b.setAttribute("role","tab");b.dataset.k=d.k;
+    b.appendChild(document.createTextNode(d.l));
+    b.appendChild(h("small",null,"2027 "+d.w+"曜"));
+    b.addEventListener("click",function(){cur=d.k;render();});
+    tabs.appendChild(b);
+  });
+}
+
+/* editor */
+function openSheet(i,preset){
+  var items=state[cur];
+  editing=i;fromMenu=!!preset;
+  var it=i==null?(preset||{kind:"dpa",title:"",time:"",dur:30,note:""}):items[i];
+  $("sh-t").textContent=i==null?(preset?"予定に入れる（時間を選んでください）":"予定を追加"):"予定を編集";
+  var sel=$("f-area");if(!sel.options.length){var o0=document.createElement("option");o0.value="";o0.textContent="エリアなし";sel.appendChild(o0);Object.keys(AREAS).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=AREAS[k].n;sel.appendChild(o);});}
+  sel.value=it.area||"";
+  $("f-kind").value=it.kind;buildAtt();
+  var at=$("f-att"),found=false;
+  Array.prototype.forEach.call(at.options,function(o){if(o.value===it.title&&o.value)found=true;});
+  at.value=found?it.title:(it.kind==="meal"&&it.title?"__tbd":(it.kind==="ride"&&it.title?"__custom":""));
+  $("f-kind").value=it.kind;$("f-title").value=it.title;$("f-time").value=it.time;$("f-dur").value=String(it.dur||0);if($("f-dur").value!==String(it.dur||0)){var op=document.createElement("option");op.value=String(it.dur);op.textContent=it.dur+"分";$("f-dur").appendChild(op);$("f-dur").value=String(it.dur);}$("f-note").value=it.note;
+  syncKind();
+  $("f-del").style.display=i==null?"none":"";
+  $("f-del").textContent="削除";$("f-del").dataset.arm="";
+  $("ov").classList.add("open");
+  busy=true;
+}
+function closeSheet(){$("ov").classList.remove("open");busy=false;editing=null;fromMenu=false;}
+function buildAtt(){
+  var at=$("f-att"),k=$("f-kind").value,dpa=k==="dpa",meal=k==="meal";
+  var src=meal?REST:ATTR,chk=meal?isRClosed:isClosed;
+  at.textContent="";
+  var o=document.createElement("option");o.value="";o.textContent="選んでください";at.appendChild(o);
+  Object.keys(AREAS).forEach(function(ar){
+    var g=document.createElement("optgroup");g.label=AREAS[ar].n;var n=0;
+    src.forEach(function(a){if(a.a!==ar||(dpa&&!a.d))return;var op=document.createElement("option");op.value=a.n;op.textContent=a.n+(chk(a.n)?"（休止中）":"");if(chk(a.n))op.disabled=true;g.appendChild(op);n++;});
+    if(n)at.appendChild(g);
+  });
+  if(meal){var t=document.createElement("option");t.value="__tbd";t.textContent="お店はまだ決めてない";at.appendChild(t);}
+  if(!dpa&&!meal){var c=document.createElement("option");c.value="__custom";c.textContent="その他（自分で入力）";at.appendChild(c);}
+  $("l-att").textContent=dpa?"DPA対象アトラクション（選択）":meal?"レストラン（選択）":"アトラクション（選択）";
+}
+function syncKind(){
+  var k=$("f-kind").value,isAtt=(k==="dpa"||k==="ride"||k==="meal");
+  $("w-att").style.display=isAtt?"":"none";
+  var custom=$("f-att").value==="__custom";
+  $("w-title").style.display=(!isAtt||custom)?"":"none";
+  $("w-area").style.display=(k==="other"||custom)?"":"none";
+  $("l-title").textContent=isAtt?"名前（入力）":"タイトル";
+}
+$("f-kind").addEventListener("change",function(){buildAtt();$("f-att").value="";syncKind();});
+$("f-att").addEventListener("change",function(){
+  var v=$("f-att").value;
+  if(v&&v!=="__custom"){
+    $("f-title").value=v;
+    var src=$("f-kind").value==="meal"?REST:ATTR;for(var i=0;i<src.length;i++){if(src[i].n===v){$("f-area").value=src[i].a;}}
+  }else if(v==="__custom"){$("f-title").value="";}
+  else if(v==="__tbd"){var cur0=$("f-title").value;var known=REST.some(function(r){return r.n===cur0;});if(!cur0||known)$("f-title").value="食事";$("f-area").value="";}
+  syncKind();
+});
+$("add").addEventListener("click",function(){openSheet(null);});
+$("f-cancel").addEventListener("click",closeSheet);
+$("ov").addEventListener("click",function(e){if(e.target===$("ov"))closeSheet();});
+$("f-clr").addEventListener("click",function(){$("f-time").value="";});
+$("f-del").addEventListener("click",function(){
+  var b=$("f-del");
+  if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="本当に削除?";return;}
+  if(editing!=null){state[cur].splice(editing,1);save(cur);}
+  closeSheet();render();
+});
+$("f-save").addEventListener("click",function(){
+  var kk=$("f-kind").value;
+  if((kk==="dpa"||kk==="ride"||kk==="meal")&&$("f-att").value===""){$("f-att").focus();$("f-att").style.borderColor="#d6403f";return;}
+  $("f-att").style.borderColor="";
+  if(kk==="meal"&&$("f-att").value==="__tbd")$("f-area").value="";
+  if(kk==="show")$("f-area").value="";
+  var o=clean({id:editing==null?nid():state[cur][editing].id,kind:$("f-kind").value,area:$("f-area").value,title:$("f-title").value.trim(),time:$("f-time").value,dur:$("f-dur").value,note:$("f-note").value.trim()});
+  if(editing==null)state[cur].push(o);else state[cur][editing]=o;
+  sortTimed(state[cur]);
+  flashIds=[o.id];
+  var fm=fromMenu;save(cur);closeSheet();render();
+  if(fm){setView("plan");try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}setTimeout(function(){var el=document.querySelector(".card.flash");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});},60);}
+});
+
+/* shared sync */
+function attach(db){
+  DAYS.forEach(function(d){
+    var ref=db.doc("plans4/"+d.k);docs[d.k]=ref;
+    ref.onSnapshot(function(s){
+      if(s.metadata&&s.metadata.hasPendingWrites)return;
+      if(s.exists){
+        var data=s.data();
+        if(data&&Array.isArray(data.items)){
+          state[d.k]=data.items.map(clean);
+          try{localStorage.setItem(LSKEY,JSON.stringify(state));}catch(e){}
+          if(d.k===cur&&!busy)render();
+        }
+      }
+      setSync(true);
+    },function(){setSync(false);});
+  });
+}
+
+buildTabs();
+var hm=(location.hash||"").match(/^#d(\d{4})$/);
+if(hm&&state[hm[1]])cur=hm[1];
+render();
+try{
+  if(true){
+    getDB().then(function(db){if(db)attach(db);else setSync(false);}).catch(function(){setSync(false);});
+  }
+}catch(e){}
+
+/* ===== menu search ===== */
+var MENU=null,mKind="",mArea="",mHits=null;
+var KORDER=["食事","セット","スイーツ","ドリンク","ポップコーン","その他"];
+function setView(v){
+  var m=v==="menu";
+  $("v-plan").hidden=m;$("v-menu").hidden=!m;
+  $("nv-plan").setAttribute("aria-pressed",String(!m));$("nv-menu").setAttribute("aria-pressed",String(m));
+  $("add").style.display=m?"none":"";
+  if(m&&!MENU)loadMenu();
+}
+$("nv-plan").addEventListener("click",function(){setView("plan");try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}});
+$("nv-menu").addEventListener("click",function(){setView("menu");try{location.hash="menu";}catch(e){}});
+window.addEventListener("hashchange",function(){setView(location.hash==="#menu"?"menu":"plan");});
+function norm(t){
+  t=String(t||"").toLowerCase().replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+0x60);});
+  return t.replace(/[\s・･、,。（）()「」\-ー〜~＆&]/g,"");
+}
+function loadMenu(){
+  fetch("menu.json").then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){
+    var groups={},order=[];
+    d.items.forEach(function(it){
+      if(it.k==="ソース")return;
+      var key=it.n+"|"+(it.f||"");
+      var g=groups[key];
+      if(!g){g=groups[key]={n:it.n,f:it.f,k:it.k,min:it.p,max:it.p,shops:[]};order.push(g);}
+      if(it.p!=null){if(g.min==null||it.p<g.min)g.min=it.p;if(g.max==null||it.p>g.max)g.max=it.p;}
+      if(g.shops.indexOf(it.s)<0)g.shops.push(it.s);
+    });
+    order.forEach(function(g,i){g.i=i;var a=d.shops[g.shops[0]];g.a=a?a.a:"";g.t=norm(g.n+" "+g.shops.map(function(s){return d.shops[s]?d.shops[s].n:"";}).join(" "));});
+    MENU={shops:d.shops,items:order};
+    buildChips();renderMenu();applyPendingFav();
+  }).catch(function(){$("m-count").textContent="メニューを読み込めませんでした。ページを再読み込みしてください。";});
+}
+function chip(box,label,val,cur,color,cb){
+  var b=h("button",null,label);b.setAttribute("aria-pressed",String(val===cur));
+  if(color)b.style.setProperty("--c",color);
+  b.addEventListener("click",function(){cb(val);});box.appendChild(b);
+}
+function buildChips(){
+  var kb=$("m-kind");kb.textContent="";
+  chip(kb,"すべて","",mKind,null,function(v){mKind=v;buildChips();renderMenu();});
+  KORDER.forEach(function(k){chip(kb,k,k,mKind,null,function(v){mKind=v;buildChips();renderMenu();});});
+  var ab=$("m-area");ab.textContent="";
+  chip(ab,"全エリア","",mArea,null,function(v){mArea=v;buildChips();renderMenu();});
+  Object.keys(AREAS).forEach(function(k){chip(ab,AREAS[k].n,k,mArea,AREAS[k].c,function(v){mArea=v;buildChips();renderMenu();});});
+}
+function priceText(g){if(g.min==null)return "価格は店頭で";return g.min===g.max?g.min.toLocaleString()+"円":g.min.toLocaleString()+"〜"+g.max.toLocaleString()+"円";}
+function menuCard(g,hit){
+  var d=h("div","mi"+(hit?" hit":""));
+  if(AREAS[g.a])d.style.setProperty("--c",AREAS[g.a].c);
+  var n=h("div","mn",g.n);n.appendChild(h("span","mk",g.k));d.appendChild(n);
+  d.appendChild(h("div","mp",priceText(g)));
+  var ms=h("div","ms");
+  g.shops.forEach(function(sid){var sh=MENU.shops[sid];if(!sh)return;var sp=h("span",null,sh.n);sp.style.background=AREAS[sh.a]?AREAS[sh.a].c:"#888";ms.appendChild(sp);});
+  d.appendChild(ms);
+  var acts=h("div","acts");
+  var fb=h("button",isFav(g)?"on":null,isFav(g)?"★ ブックマーク中":"☆ ブックマーク");
+  fb.addEventListener("click",function(){toggleFav(g);var on=isFav(g);fb.className=on?"on":"";fb.textContent=on?"★ ブックマーク中":"☆ ブックマーク";if($("m-fav").checked&&!on)renderMenu();});
+  var pb=h("button",null,"＋ 予定に入れる");pb.addEventListener("click",function(){addToPlan(g);});
+  var mb=h("button",null,"🗺 地図");mb.addEventListener("click",function(){openMap(g);});
+  acts.appendChild(fb);acts.appendChild(pb);acts.appendChild(mb);
+  if(g.f&&/^\d+$/.test(g.f)){var a=h("a",null,"📷 公式の写真 ›");a.href="https://www.tokyodisneyresort.jp/food/"+g.f+"/";a.target="_blank";a.rel="noopener";acts.appendChild(a);}
+  d.appendChild(acts);
+  return d;
+}
+function renderMenu(){
+  if(!MENU)return;
+  var q=norm($("m-q").value),plain=$("m-plain").checked,sort=$("m-sort").value;
+  var list=$("m-list");list.textContent="";
+  var res;
+  if(mHits){
+    res=mHits.map(function(i){return MENU.items[i];}).filter(Boolean);
+  }else{
+    var terms=q?[q]:[];
+    res=MENU.items.filter(function(g){
+      if($("m-fav").checked&&!isFav(g))return false;
+      if(mKind&&g.k!==mKind)return false;
+      if(mArea&&!g.shops.some(function(s){return MENU.shops[s]&&MENU.shops[s].a===mArea;}))return false;
+      if(!plain&&!q&&!$("m-fav").checked&&g.k==="ドリンク"&&!g.f)return false;
+      if(q&&g.t.indexOf(q)<0)return false;
+      return true;
+    });
+    if(sort)res=res.slice().sort(function(a,b){var x=a.min==null?1e9:a.min,y=b.min==null?1e9:b.min;return sort==="asc"?x-y:y-x;});
+  }
+  $("m-count").textContent=mHits?("📷 写真に近いメニュー "+res.length+"件"):(res.length+"件のメニュー");
+  if(mHits){var b=h("button",null,"× 写真の結果を閉じて一覧に戻る");b.style.cssText="border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:8px;cursor:pointer";b.addEventListener("click",function(){mHits=null;renderMenu();});list.appendChild(b);}
+  var max=Math.min(res.length,200);
+  for(var i=0;i<max;i++)list.appendChild(menuCard(res[i],!!mHits));
+  if(res.length>max)list.appendChild(h("div","m-count","さらに "+(res.length-max)+" 件あります。キーワードで絞り込んでください。"));
+}
+var mT=null;
+$("m-q").addEventListener("input",function(){mHits=null;clearTimeout(mT);mT=setTimeout(renderMenu,150);});
+$("m-sort").addEventListener("change",renderMenu);
+$("m-plain").addEventListener("change",renderMenu);
+
+/* ===== bookmarks ===== */
+var FAVKEY="disney-fav-v1",favs=[],favDoc=null;
+try{favs=JSON.parse(localStorage.getItem(FAVKEY)||"[]")||[];}catch(e){favs=[];}
+function favKey(g){return g.n+"|"+(g.f||"");}
+function isFav(g){return favs.indexOf(favKey(g))>=0;}
+function toggleFav(g){
+  var k=favKey(g),i=favs.indexOf(k);
+  if(i>=0)favs.splice(i,1);else favs.push(k);
+  try{localStorage.setItem(FAVKEY,JSON.stringify(favs));}catch(e){}
+  if(favDoc){try{favDoc.set({keys:favs.slice(0,300)}).catch(function(){});}catch(e){}}
+}
+try{
+  if(true){
+    getDB().then(function(db){
+      if(!db)return;
+      favDoc=db.doc("favs/main");
+      favDoc.onSnapshot(function(sn){
+        if(sn.metadata&&sn.metadata.hasPendingWrites)return;
+        if(sn.exists){var d=sn.data();if(d&&Array.isArray(d.keys)){favs=d.keys.map(String);try{localStorage.setItem(FAVKEY,JSON.stringify(favs));}catch(e){}if(!$("v-menu").hidden)renderMenu();}}
+      },function(){});
+    }).catch(function(){});
+  }
+}catch(e){}
+$("m-fav").addEventListener("change",function(){mHits=null;renderMenu();});
+
+/* ===== add to plan ===== */
+function addToPlan(g){
+  var sid=g.shops[0],sh=MENU.shops[sid];
+  g.shops.forEach(function(s){var x=MENU.shops[s];if(x&&!REST.some(function(r){return r.n===x.n;}))REST.push({n:x.n,a:x.a});});
+  var nm=sh?sh.n:"";
+  openSheet(null,{kind:"meal",title:nm,area:sh?sh.a:"",time:"",dur:g.k==="食事"||g.k==="セット"?60:30,note:g.n+(g.min!=null?"（"+priceText(g)+"）":"")});
+}
+
+/* ===== park map (simplified, original drawing) ===== */
+var POS={"317":[200,232],"300":[232,250],"304":[196,256],"316":[190,268],"306":[226,238],"303":[236,226],"313":[228,266],"495":[244,214],"374":[200,262],
+"305":[163,214],"321":[152,206],"323":[168,190],"327":[140,198],"331":[108,222],"334":[100,236],"332":[122,212],"318":[134,218],"333":[124,234],"322":[146,214],"366":[154,200],"373":[142,192],
+"336":[118,140],"338":[84,124],"335":[156,166],"337":[112,152],"499":[132,156],"339":[74,94],"369":[130,162],"368":[118,166],
+"344":[68,56],"345":[92,66],
+"346":[186,112],"349":[202,98],"347":[170,130],"350":[236,116],"397":[246,128],"290":[256,84],"291":[268,78],"292":[260,96],"371":[232,58],"372":[276,106],"391":[272,122],"390":[250,90],
+"364":[330,92],"376":[320,108],"362":[346,76],"380":[336,102],"363":[324,96],
+"357":[282,196],"293":[322,180],"352":[302,216],"375":[276,176]};
+var ZONES=[
+ ["cc","M30 30 Q60 12 130 22 L150 80 Q110 92 60 88 Z",72,40],
+ ["wl","M28 92 L150 84 Q172 120 168 172 L60 180 Q30 150 28 92 Z",70,108],
+ ["ad","M58 184 L170 176 Q186 200 178 248 Q120 262 76 244 Z",112,250],
+ ["fl","M150 24 L290 30 Q300 90 292 148 L176 150 Q160 90 150 24 Z",222,40],
+ ["tt","M296 34 L382 46 Q392 100 372 150 L298 148 Q304 90 296 34 Z",340,50],
+ ["tm","M250 160 L376 156 Q388 210 360 252 L262 252 Q246 210 250 160 Z",318,244],
+ ["wb","M182 206 L250 206 L254 288 L178 288 Z",216,298]
+];
+function openMap(g){
+  var svgNS="http://www.w3.org/2000/svg";
+  var svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox","0 0 400 300");svg.setAttribute("role","img");
+  function el(t,a,txt){var e=document.createElementNS(svgNS,t);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e;}
+  el("path",{d:"M12 160 Q40 150 60 190 Q80 260 140 270 L178 292",fill:"none",stroke:"#7fb3d9","stroke-width":4,opacity:.6});
+  ZONES.forEach(function(z){var c=AREAS[z[0]].c;el("path",{d:z[1],fill:c,"fill-opacity":.22,stroke:c,"stroke-width":1.5});
+    el("text",{x:z[2],y:z[3],"text-anchor":"middle","font-size":10,"font-weight":700,fill:c},AREAS[z[0]].n);});
+  el("circle",{cx:214,cy:184,r:22,fill:"#f3e9d2",stroke:"#c9b48a","stroke-width":1.5});
+  el("text",{x:214,y:188,"text-anchor":"middle","font-size":9,fill:"#7a6640"},"プラザ");
+  el("path",{d:"M204 160 L204 146 L208 140 L212 146 L212 136 L216 128 L220 136 L220 146 L224 140 L228 146 L228 160 Z",fill:"#7fa7e0",stroke:"#3b5fa0","stroke-width":1});
+  el("text",{x:216,y:122,"text-anchor":"middle","font-size":8,fill:"#3b5fa0"},"お城");
+  el("text",{x:268,y:290,"font-size":8,fill:"#555"},"▲入口");
+  Object.keys(POS).forEach(function(k){var p=POS[k];el("circle",{cx:p[0],cy:p[1],r:2.4,fill:"#666",opacity:.35});});
+  var names=[];
+  g.shops.forEach(function(sid,n){
+    var p=POS[sid],sh=MENU.shops[sid];if(!sh)return;names.push(sh);
+    if(!p)return;
+    var c=AREAS[sh.a]?AREAS[sh.a].c:"#d6403f";
+    el("circle",{cx:p[0],cy:p[1],r:7,fill:"#d6403f",opacity:.6,"class":"pulse"});
+    el("circle",{cx:p[0],cy:p[1],r:6,fill:"#d6403f",stroke:"#fff","stroke-width":2});
+    el("text",{x:p[0],y:p[1]+3.2,"text-anchor":"middle","font-size":8,"font-weight":700,fill:"#fff"},String(n+1));
+  });
+  var box=$("map-svg");box.textContent="";box.appendChild(svg);
+  $("map-t").textContent="🗺 "+g.n;
+  $("map-s").textContent=g.shops.length>1?"売っているお店は "+g.shops.length+" か所（赤い番号）":"売っているお店（赤い印）";
+  var l=$("map-l");l.textContent="";
+  names.forEach(function(sh,n){var d=h("div",null,(n+1)+". "+sh.n+"（"+(AREAS[sh.a]?AREAS[sh.a].n:"")+"）");l.appendChild(d);});
+  $("mapov").classList.add("open");
+}
+$("map-x").addEventListener("click",function(){$("mapov").classList.remove("open");});
+$("mapov").addEventListener("click",function(e){if(e.target===$("mapov"))$("mapov").classList.remove("open");});
+
+/* ===== share page ===== */
+$("sh-line").href="https://line.me/R/share?text="+encodeURIComponent("ディズニーの予定表だよ。開いたら一緒に編集できるよ\n"+SHARE_URL);
+$("sh-copy").addEventListener("click",function(){var b=this;try{navigator.clipboard.writeText(SHARE_URL).then(function(){b.textContent="✅ コピーしました";setTimeout(function(){b.textContent="🔗 URLコピー";},2000);},function(){prompt0();});}catch(e){prompt0();}
+  function prompt0(){b.textContent="コピーできませんでした";}});
+/* ===== bookmark share by link (no login) ===== */
+var PAGE_URL=SHARE_URL;
+function favLink(){
+  if(!MENU)return PAGE_URL;
+  var ids=[];
+  MENU.items.forEach(function(g){if(isFav(g))ids.push(g.i.toString(36));});
+  return PAGE_URL+(ids.length?"#fav-"+ids.join("-"):"");
+}
+function updShare(){
+  var n=favs.length,u=favLink();
+  var txt="ディズニーで気になってるごはん★"+n+"件\n開くとあなたのブックマークに入るよ\n"+u;
+  $("fs-line").href="https://line.me/R/share?text="+encodeURIComponent(txt);
+  $("fs-url").value=u;
+}
+$("fs-line").addEventListener("click",function(e){if(!favs.length){e.preventDefault();$("fs-msg").textContent="まだブックマークがありません。";return;}updShare();});
+$("fs-copy").addEventListener("click",function(){
+  if(!favs.length){$("fs-msg").textContent="まだブックマークがありません。";return;}
+  updShare();var u=$("fs-url").value;
+  function shown(){var f=$("fs-url");f.style.display="";f.focus();f.select();$("fs-msg").textContent="上のリンクを長押ししてコピーしてください。";}
+  try{navigator.clipboard.writeText(u).then(function(){$("fs-msg").textContent="✅ リンクをコピーしました。相手に送ってください。";},shown);}catch(e){shown();}
+});
+var pendingFav=null;
+function takeFavHash(){
+  var m=(location.hash||"").match(/^#fav((?:-[0-9a-z]{1,4}){1,300})$/);
+  if(!m)return false;
+  pendingFav=m[1].slice(1).split("-").map(function(x){return parseInt(x,36);});
+  try{history.replaceState(null,"",location.pathname+location.search+"#menu");}catch(e){}
+  setView("menu");applyPendingFav();
+  return true;
+}
+function applyPendingFav(){
+  if(!pendingFav||!MENU)return;
+  var added=0;
+  pendingFav.forEach(function(i){var g=MENU.items[i];if(g&&!isFav(g)){favs.push(favKey(g));added++;}});
+  pendingFav=null;
+  try{localStorage.setItem(FAVKEY,JSON.stringify(favs));}catch(e){}
+  if(favDoc){try{favDoc.set({keys:favs.slice(0,300)}).catch(function(){});}catch(e){}}
+  $("m-fav").checked=true;mHits=null;renderMenu();
+  var t=$("m-count");t.textContent=(added?"✅ 送られてきたブックマークを"+added+"件追加しました":"送られてきたブックマークはすべて登録済みです")+"（★"+favs.length+"件）";
+}
+window.addEventListener("hashchange",takeFavHash);
+if(!takeFavHash()&&location.hash==="#menu")setView("menu");
+})();
+</script>
+</body>
+</html>
