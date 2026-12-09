@@ -152,6 +152,8 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .nav button{padding:7px 0!important;font-size:14px!important}
 #grid{margin-top:4px!important}
 .fab.inhd{position:static!important;padding:4px 10px!important;font-size:12px!important;box-shadow:none!important;border-radius:99px!important}
+.tapmark{position:absolute;left:48px;right:2px;border-radius:9px;background:var(--accent);opacity:.25;pointer-events:none}
+#grid{cursor:pointer}
 footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-height:1.7}
 </style>
 
@@ -169,7 +171,7 @@ footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-he
   <div id="grid"></div>
   <div class="tbd-h" id="tbd-h" hidden>時間未定</div>
   <ul id="list"></ul>
-  <div class="hint" style="margin-top:12px">📅 Googleカレンダーのように、予定の長さどおりに並び、空き時間は空白になります。<br>✋ <b>長押しして上下にドラッグ</b>で好きな時間に移動（5分単位）。<br>👆 <b>右スワイプ＝次の予定と中身を入れ替え</b>／<b>左スワイプ＝前の予定と入れ替え</b>（時間はそのまま）。タップで編集。ショーは時間固定。</div>
+  <div class="hint" style="margin-top:12px">📅 Googleカレンダーのように、予定の長さどおりに並び、空き時間は空白になります。<br>➕ <b>空き時間をタップ</b>でその時間に予定を追加（15分単位）。<br>✋ <b>長押しして上下にドラッグ</b>で好きな時間に移動（5分単位）。<br>👆 <b>右スワイプ＝次の予定と中身を入れ替え</b>／<b>左スワイプ＝前の予定と入れ替え</b>（時間はそのまま）。タップで編集。ショーは時間固定。</div>
   <div class="notice" id="notice"></div>
 
   <div class="legend" id="legend" style="margin-bottom:10px"></div>
@@ -554,7 +556,7 @@ function renderGrid(){
   var g0=grid.getBoundingClientRect(),navH=($("nv-plan").parentNode.getBoundingClientRect().height||44);
   var avail=Math.max(360,(window.innerHeight||700)-(g0.top+window.scrollY)-14);
   PPM=Math.max(0.7,Math.min(1.8,avail/(hi-lo)));
-  grid.style.height=((hi-lo)*PPM+10)+"px";
+  grid.style.height=((hi-lo)*PPM+10)+"px";grid.dataset.lo=lo;grid.dataset.hi=hi;
   for(var m=lo;m<=hi;m+=30){
     var y=(m-lo)*PPM+4;
     var l=h("div","hl"+(m%60?" half":""));l.style.top=y+"px";grid.appendChild(l);
@@ -675,7 +677,7 @@ function openSheet(i,preset){
   var items=state[cur];
   editing=i;fromMenu=!!preset;
   var it=i==null?(preset||{kind:"dpa",title:"",time:"",dur:30,note:""}):items[i];
-  $("sh-t").textContent=i==null?(preset?"予定に入れる（時間を選んでください）":"予定を追加"):"予定を編集";
+  $("sh-t").textContent=i==null?(preset?(preset.__title||"予定に入れる（時間を選んでください）"):"予定を追加"):"予定を編集";
   var sel=$("f-area");if(!sel.options.length){var o0=document.createElement("option");o0.value="";o0.textContent="エリアなし";sel.appendChild(o0);Object.keys(AREAS).forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=AREAS[k].n;sel.appendChild(o);});}
   sel.value=it.area||"";
   $("f-kind").value=it.kind;buildAtt();
@@ -920,6 +922,18 @@ function shrink(file){
   });
 }
 
+/* tap empty time to add */
+$("grid").addEventListener("click",function(e){
+  if(e.target.closest&&e.target.closest(".ev"))return;
+  if(busy)return;
+  var g=$("grid"),rc=g.getBoundingClientRect(),lo=+g.dataset.lo,hi=+g.dataset.hi;
+  if(isNaN(lo))return;
+  var m=lo+(e.clientY-rc.top-4)/PPM;
+  m=Math.max(lo,Math.min(hi-15,Math.floor(m/15)*15));
+  var mark=h("div","tapmark");mark.style.top=((m-lo)*PPM+4)+"px";mark.style.height=(30*PPM)+"px";g.appendChild(mark);
+  setTimeout(function(){if(mark.parentNode)mark.parentNode.removeChild(mark);},500);
+  openSheet(null,{kind:"ride",title:"",time:toHM(m),dur:30,note:"",__title:toHM(m)+"〜 に予定を追加"});
+});
 /* ===== bookmarks ===== */
 var FAVKEY="disney-fav-v1",favs=[],favDoc=null;
 try{favs=JSON.parse(localStorage.getItem(FAVKEY)||"[]")||[];}catch(e){favs=[];}
