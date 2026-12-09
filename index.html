@@ -160,6 +160,12 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .livebar{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--sub);margin:2px 2px 0}
 .livebar a{color:var(--sub)}
 .livebar button{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:8px;font-size:10.5px;padding:1px 7px;cursor:pointer}
+.popl{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.popr{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.popr:last-child{border-bottom:0}
+.pops{flex:none;width:42%;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;line-height:1.35;box-sizing:border-box}
+.popf{flex:1;min-width:0;font-weight:700}
+.popb{flex:none;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer}
 footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-height:1.7}
 </style>
 
@@ -856,13 +862,15 @@ function loadMenu(){
     var groups={},order=[];
     d.items.forEach(function(it){
       if(it.k==="ソース")return;
-      var key=it.n+"|"+(it.f||"");
+      var pop=it.k==="ポップコーン";
+      var key=pop?"__popcorn":it.n+"|"+(it.f||"");
       var g=groups[key];
-      if(!g){g=groups[key]={n:it.n,f:it.f,k:it.k,min:it.p,max:it.p,shops:[]};order.push(g);}
+      if(!g){g=groups[key]=pop?{n:"ポップコーン（味は場所ごとにちがう）",f:"1720",k:"ポップコーン",min:it.p,max:it.p,shops:[],popcorn:true}:{n:it.n,f:it.f,k:it.k,min:it.p,max:it.p,shops:[]};order.push(g);}
       if(it.p!=null){if(g.min==null||it.p<g.min)g.min=it.p;if(g.max==null||it.p>g.max)g.max=it.p;}
       if(g.shops.indexOf(it.s)<0)g.shops.push(it.s);
     });
-    order.forEach(function(g,i){g.i=i;var a=d.shops[g.shops[0]];g.a=a?a.a:"";g.t=norm(g.n+" "+g.shops.map(function(s){return d.shops[s]?d.shops[s].n:"";}).join(" "));});
+    order.forEach(function(g,i){g.i=i;var a=d.shops[g.shops[0]];g.a=a?a.a:"";g.t=norm(g.n+" "+g.shops.map(function(s){return d.shops[s]?d.shops[s].n:"";}).join(" ")+(g.popcorn?" "+g.shops.map(function(s){return POPF[s]?POPF[s].f:"";}).join(" "):""));
+      if(g.popcorn){var ao=Object.keys(AREAS);g.shops.sort(function(x,y){return ao.indexOf((d.shops[x]||{}).a)-ao.indexOf((d.shops[y]||{}).a);});}});
     MENU={shops:d.shops,items:order};
     buildChips();renderMenu();applyPendingFav();
   }).catch(function(){$("m-count").textContent="メニューを読み込めませんでした。ページを再読み込みしてください。";});
@@ -881,12 +889,37 @@ function buildChips(){
   Object.keys(AREAS).forEach(function(k){chip(ab,AREAS[k].n,k,mArea,AREAS[k].c,function(v){mArea=v;buildChips();renderMenu();});});
 }
 function priceText(g){if(g.min==null)return "価格は店頭で";return g.min===g.max?g.min.toLocaleString()+"円":g.min.toLocaleString()+"〜"+g.max.toLocaleString()+"円";}
+/* popcorn flavor by location (CASTEL 2026/12/1 update) */
+var POPF={
+ "374":{f:"キャラメル"},"366":{f:"キャラメル"},
+ "373":{f:"ブラックペッパー",q:"しょうゆバターと書かれている情報もあり"},
+ "369":{f:"キャラメル"},"368":{f:"カレー"},
+ "292":{f:"キャラメル"},"371":{f:"しょうゆバター"},"372":{f:"ハニー"},
+ "380":{f:"ミルクチョコレート"},"376":{f:"コーンポタージュ"},
+ "375":{f:"ソルト"},"293":{f:"ストロベリーミルフィーユ／ソルティキャラメル／チェダーチーズ（BBポップコーン）",p:500}
+};
+function shortShop(n){return String(n).replace(/^ポップコーンワゴン（(.*)）$/,"$1");}
+function popcornList(g){
+  var box=h("div","popl");
+  g.shops.forEach(function(sid){
+    var sh=MENU.shops[sid],pf=POPF[sid];if(!sh)return;
+    var row=h("div","popr");
+    var sp=h("span","pops",shortShop(sh.n));sp.style.background=AREAS[sh.a]?AREAS[sh.a].c:"#888";row.appendChild(sp);
+    var fl=h("span","popf",pf?pf.f+(pf.q?"（※"+pf.q+"）":""):"味は店頭で確認");row.appendChild(fl);
+    var sub={n:"ポップコーン（"+(pf?pf.f.replace(/（BB.*$/,""):"")+(pf&&!/／/.test(pf.f)?"味":"")+"）",k:"ポップコーン",shops:[sid],min:pf&&pf.p?pf.p:400,max:pf&&pf.p?pf.p:400,f:g.f};
+    var b1=h("button","popb","＋");b1.title="予定に入れる";b1.addEventListener("click",function(){addToPlan(sub);});
+    var b2=h("button","popb","🗺");b2.title="地図";b2.addEventListener("click",function(){openMap(sub);});
+    row.appendChild(b1);row.appendChild(b2);box.appendChild(row);
+  });
+  return box;
+}
 function menuCard(g,hit){
   var d=h("div","mi"+(hit?" hit":""));
   if(AREAS[g.a])d.style.setProperty("--c",AREAS[g.a].c);
   var n=h("div","mn",g.n);n.appendChild(h("span","mk",g.k));d.appendChild(n);
-  d.appendChild(h("div","mp",priceText(g)));
-  var ms=h("div","ms");
+  d.appendChild(h("div","mp",g.popcorn?"レギュラーボックス400円（BBは500円）・バケット付きなどは別価格":priceText(g)));
+  if(g.popcorn){d.appendChild(popcornList(g));}
+  var ms=h("div","ms");if(g.popcorn)ms.style.display="none";
   g.shops.forEach(function(sid){var sh=MENU.shops[sid];if(!sh)return;var sp=h("span",null,sh.n);sp.style.background=AREAS[sh.a]?AREAS[sh.a].c:"#888";ms.appendChild(sp);});
   d.appendChild(ms);
   var acts=h("div","acts");
