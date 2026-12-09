@@ -10,4 +10,4 @@ window.FIREBASE_CONFIG = {
 // App Check（Fraud Defense / reCAPTCHA Enterprise）のサイトキー（公開してよい値）
 window.RECAPTCHA_SITE_KEY = "6LeJNUMuAAAAAH3OcX4bJBUBdrbpon2PHzLV0sdG";
 // 写真検索に使うGeminiのモデル
-window.AI_MODEL = "gemini-2.5-flash";
+window.AI_MODEL = "gemini-3.6-flash";

@@ -907,7 +907,7 @@ try{
   const app=initializeApp(cfg,"ai");
   if(window.RECAPTCHA_SITE_KEY)initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
   const ai=getAI(app,{backend:new GoogleAIBackend()});
-  const model=getGenerativeModel(ai,{model:window.AI_MODEL||"gemini-2.5-flash",generationConfig:{responseMimeType:"application/json",temperature:0.2}});
+  const model=getGenerativeModel(ai,{model:window.AI_MODEL||"gemini-3.6-flash",generationConfig:{responseMimeType:"application/json",temperature:0.2}});
   const toB64=(blob)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(blob);});
   window.__aiSample=async function(prompt,blob){
     const data=await toB64(blob);
