@@ -42,8 +42,9 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .dot{position:absolute;left:51px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--k,var(--other));border:2px solid var(--bg)}
 .card{flex:1;min-width:0;margin-left:14px;background:var(--card);border-radius:14px;padding:11px 12px 11px 14px;box-shadow:var(--shadow);border-left:5px solid var(--k);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;position:relative;transition:transform .18s ease,box-shadow .18s;-webkit-touch-callout:none}
 .card.lift{transition:none;z-index:10;box-shadow:0 14px 30px rgba(0,0,0,.30);opacity:.96}
-.row.drop-target .card{outline:2px dashed var(--accent);outline-offset:3px}
-.row.drop-target .time{color:var(--accent)}
+.row.drop-before::before,.row.drop-after::after{content:"";position:absolute;left:46px;right:0;height:4px;border-radius:4px;background:var(--accent);box-shadow:0 0 0 3px rgba(59,76,202,.18);z-index:3}
+.row.drop-before::before{top:-7px}
+.row.drop-after::after{bottom:-7px}
 .card.drag{transition:none;box-shadow:0 8px 22px rgba(0,0,0,.22)}
 .card.flash{animation:fl .6s ease}
 @keyframes fl{0%{background:rgba(59,76,202,.22)}100%{background:var(--card)}}
@@ -138,7 +139,7 @@ footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-he
   <div class="nav"><button id="nv-plan" aria-pressed="true">📅 予定</button><button id="nv-menu" aria-pressed="false">🍴 メニュー検索</button></div>
   <div id="v-plan">
   <div class="tabs" role="tablist" id="tabs" style="display:none"></div>
-  <div class="hint">✋ <b>長押しして上下にドラッグ</b>で好きな時間の枠へ移動。<br>👆 <b>右スワイプ＝1つ下と入れ替え</b>／<b>左スワイプ＝1つ上と入れ替え</b>。<br>時間の枠はそのままで中身が動きます（ショーは時間固定）。タップで編集。</div>
+  <div class="hint">✋ <b>長押しして上下にドラッグ</b>で、青い線の位置（予定と予定の間）に割り込み。前の予定が終わる時間に入ります。<br>👆 <b>右スワイプ＝1つ下と入れ替え</b>／<b>左スワイプ＝1つ上と入れ替え</b>。<br>スワイプ・▲▼は時間の枠はそのままで中身が入れ替わります（ショーは時間固定）。タップで編集。</div>
   <div class="notice" id="notice"></div>
 
   <div class="legend" id="legend"></div>
@@ -418,14 +419,35 @@ function moveTo(i,j){
   flashIds=[items[j].id];
   save(cur);render();
 }
-function dropTarget(y){
-  var rows=document.querySelectorAll("#list > li"),best=-1,bd=1e9;
-  Array.prototype.forEach.call(rows,function(r,k){
-    if(state[cur][k]&&state[cur][k].kind==="show")return;
-    var rc=r.getBoundingClientRect(),m=rc.top+rc.height/2,d=Math.abs(y-m);
-    if(d<bd){bd=d;best=k;}
+function dropTarget(y,skip){
+  var rows=document.querySelectorAll("#list > li"),k=0;
+  Array.prototype.forEach.call(rows,function(r,n){
+    if(n===skip)return;
+    var rc=r.getBoundingClientRect();if(y>rc.top+rc.height/2)k=n+1;
   });
-  return best;
+  return k;
+}
+function markDrop(k,skip){
+  var rows=document.querySelectorAll("#list > li");
+  Array.prototype.forEach.call(rows,function(r){r.classList.remove("drop-before","drop-after");});
+  if(k===skip||k===skip+1)return;
+  if(k<rows.length)rows[k].classList.add("drop-before");else if(rows.length)rows[rows.length-1].classList.add("drop-after");
+}
+function toMin(t){return parseInt(t.slice(0,2),10)*60+parseInt(t.slice(3),10);}
+function toHM(m){m=Math.max(0,Math.min(1439,m));return ("0"+Math.floor(m/60)).slice(-2)+":"+("0"+m%60).slice(-2);}
+function insertAt(i,k){
+  var items=state[cur];
+  if(k===i||k===i+1)return;
+  var it=items.splice(i,1)[0];
+  if(k>i)k--;
+  var prev=items[k-1],next=items[k],t="";
+  if(prev&&prev.time)t=toHM(toMin(prev.time)+(prev.dur||0));
+  if(next&&next.time&&(!t||toMin(t)>toMin(next.time)))t=t?next.time:toHM(toMin(next.time)-(it.dur||0));
+  it.time=t||it.time;
+  items.splice(k,0,it);
+  sortTimed(items);
+  flashIds=[it.id];
+  save(cur);render();
 }
 function bindSwipe(c,it,i){
   var sx=0,sy=0,dx=0,active=false,moved=false,pid=null,lp=null,startTop=0;
@@ -452,8 +474,7 @@ function bindSwipe(c,it,i){
       var dy=(e.clientY-drag.y0)-(top-startTop);
       c.style.transform="translateY("+dy+"px) scale(1.03)";
       if(e.clientY<80)window.scrollBy(0,-12);else if(e.clientY>window.innerHeight-120)window.scrollBy(0,12);
-      var t=dropTarget(e.clientY);
-      Array.prototype.forEach.call(document.querySelectorAll("#list > li"),function(r,k){r.classList.toggle("drop-target",k===t&&k!==i);});
+      var t=dropTarget(e.clientY,i);markDrop(t,i);
       drag.t=t;return;
     }
     if(!active)return;
@@ -470,8 +491,8 @@ function bindSwipe(c,it,i){
     if(drag&&drag.i===i){
       var t=drag.t;drag=null;busy=false;
       c.classList.remove("lift");c.style.transform="";
-      Array.prototype.forEach.call(document.querySelectorAll("#list > li.drop-target"),function(r){r.classList.remove("drop-target");});
-      if(!cancel&&t!=null&&t>=0&&t!==i)moveTo(i,t);else render();
+      Array.prototype.forEach.call(document.querySelectorAll("#list > li"),function(r){r.classList.remove("drop-before","drop-after");});
+      if(!cancel&&t!=null&&t>=0)insertAt(i,t);else render();
       return;
     }
     if(!active&&!moved)return;
