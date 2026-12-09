@@ -7,3 +7,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "196655911581",
   appId: "1:196655911581:web:82d762cc71f527980eba74"
 };
+// App Check（Fraud Defense / reCAPTCHA Enterprise）のサイトキー（公開してよい値）
+window.RECAPTCHA_SITE_KEY = "6LeJNUMuAAAAAH3OcX4bJBUBdrbpon2PHzLV0sdG";
+// 写真検索に使うGeminiのモデル
+window.AI_MODEL = "gemini-2.5-flash";

@@ -167,6 +167,13 @@ footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-he
       <input id="fs-url" readonly style="display:none;width:100%;margin-top:8px;font-size:13px;padding:8px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)">
       <div class="pres" id="fs-msg"></div>
     </div>
+    <div class="photo" id="m-photo">
+      <h3>📷 写真から探す</h3>
+      <div style="font-size:12px;color:var(--sub);margin-bottom:8px">料理の写真を撮るか選ぶと、AIがこの一覧からどのメニューか当てます。</div>
+      <label class="pbtn" id="m-pl">写真を選ぶ／撮る<input type="file" id="m-file" accept="image/*"></label>
+      <div id="m-pv"></div>
+      <div class="pres" id="m-pr"></div>
+    </div>
     <div class="m-count" id="m-count">読み込み中…</div>
     <div id="m-list"></div>
     <footer>公式サイトの各レストランの店舗メニュー（2026/12/8時点）より。メニュー・価格は変わることがあります。<br>写真は「公式の写真」から公式サイトで見られます。休止中・時期外の店（フードワゴン、ポリネシアンテラス等）は含めていません。</footer>
@@ -710,6 +717,57 @@ $("m-q").addEventListener("input",function(){mHits=null;clearTimeout(mT);mT=setT
 $("m-sort").addEventListener("change",renderMenu);
 $("m-plain").addEventListener("change",renderMenu);
 
+/* photo search via Gemini (Firebase AI Logic) */
+var sampleFn=null;
+$("m-pl").style.opacity=".5";
+$("m-pr").textContent="写真検索を準備中…";
+function aiReady(){if(window.__aiSample){sampleFn=window.__aiSample;$("m-pl").style.opacity="";$("m-pr").textContent="";}}
+window.addEventListener("ai-ready",aiReady);aiReady();
+window.addEventListener("ai-failed",function(){$("m-pr").textContent="写真検索はいま使えません（AIの準備に失敗しました）。";});
+$("m-file").addEventListener("change",function(){
+  var f=this.files&&this.files[0];this.value="";
+  if(!f)return;
+  var pv=$("m-pv");pv.textContent="";
+  var img=document.createElement("img");img.alt="選んだ写真";img.src=URL.createObjectURL(f);pv.appendChild(img);
+  if(!sampleFn){$("m-pr").textContent="写真検索を準備中です。少し待ってからもう一度選んでください。";return;}
+  if(!MENU){$("m-pr").textContent="メニューを読み込み中です。少し待ってからもう一度選んでください。";return;}
+  $("m-pr").textContent="🔎 Claudeが写真を見ています…";
+  shrink(f).then(function(blob){
+    var cat=MENU.items.filter(function(g){return !(g.k==="ドリンク"&&!g.f);}).map(function(g){return g.i+": "+g.n+"（"+g.k+"／"+g.shops.map(function(s){return MENU.shops[s]?MENU.shops[s].n:"";}).join("・")+"）";}).join("\n");
+    var prompt="あなたは東京ディズニーランドのフードに詳しいアシスタントです。添付写真の料理・ドリンク・お菓子が、下のメニュー一覧のどれに当たるかを判定してください。\n"+
+      "見た目が近い順に最大5件まで選び、JSONだけで答えてください。形式: {\"look\":\"写真に写っているものの短い説明（日本語、30字以内）\",\"matches\":[{\"i\":番号,\"why\":\"理由（日本語、25字以内）\"}]}\n"+
+      "食べ物が写っていない、または一覧に近いものが無い場合は matches を空配列にしてください。\n\nメニュー一覧（番号: 名前（種類／販売店））:\n"+cat;
+    var call=sampleFn(prompt,blob).then(function(t){t=String(t||"");var m=t.match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):{};});
+    return call;
+  }).then(function(r){
+    var ms=(r&&Array.isArray(r.matches))?r.matches:[];
+    var ids=[],why=[];
+    ms.forEach(function(m){var n=parseInt(m&&m.i,10);if(MENU.items[n]&&ids.indexOf(n)<0){ids.push(n);why.push(MENU.items[n].n+"："+String((m&&m.why)||"").slice(0,40));}});
+    var look=r&&r.look?String(r.look).slice(0,60):"";
+    if(!ids.length){$("m-pr").textContent=(look?"写真："+look+"\n":"")+"一覧の中に近いメニューが見つかりませんでした。";mHits=null;renderMenu();return;}
+    $("m-pr").textContent=(look?"写真："+look+"\n":"")+"近い順に表示しています。\n・"+why.join("\n・");
+    mHits=ids;$("m-q").value="";renderMenu();
+    $("m-count").scrollIntoView({behavior:"smooth",block:"start"});
+  }).catch(function(e){
+    var c=e&&e.code;try{console.warn("photo search",e&&(e.code||e.message||e));}catch(_){}
+    if(String(e&&e.message||"").match(/429|quota|RESOURCE_EXHAUSTED/))c="rate_limited";
+    $("m-pr").textContent=c==="rate_limited"?"いま混み合っています。少し時間をおいて試してください。":c==="not_granted"?"写真検索が許可されませんでした。":"うまく判定できませんでした。別の写真で試してください。";
+  });
+});
+function shrink(file){
+  return new Promise(function(res){
+    var im=new Image();
+    im.onload=function(){
+      var s=Math.min(1,1024/Math.max(im.width,im.height));
+      var c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      c.toBlob(function(b){res(b||file);},"image/jpeg",0.85);
+    };
+    im.onerror=function(){res(file);};
+    im.src=URL.createObjectURL(file);
+  });
+}
+
 /* ===== bookmarks ===== */
 var FAVKEY="disney-fav-v1",favs=[],favDoc=null;
 try{favs=JSON.parse(localStorage.getItem(FAVKEY)||"[]")||[];}catch(e){favs=[];}
@@ -839,6 +897,25 @@ function applyPendingFav(){
 window.addEventListener("hashchange",takeFavHash);
 if(!takeFavHash()&&location.hash==="#menu")setView("menu");
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {initializeAppCheck, ReCaptchaEnterpriseProvider} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app-check.js";
+import {getAI, getGenerativeModel, GoogleAIBackend} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js";
+try{
+  const cfg=window.FIREBASE_CONFIG;
+  const app=initializeApp(cfg,"ai");
+  if(window.RECAPTCHA_SITE_KEY)initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(window.RECAPTCHA_SITE_KEY),isTokenAutoRefreshEnabled:true});
+  const ai=getAI(app,{backend:new GoogleAIBackend()});
+  const model=getGenerativeModel(ai,{model:window.AI_MODEL||"gemini-2.5-flash",generationConfig:{responseMimeType:"application/json",temperature:0.2}});
+  const toB64=(blob)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(blob);});
+  window.__aiSample=async function(prompt,blob){
+    const data=await toB64(blob);
+    const r=await model.generateContent([prompt,{inlineData:{data,mimeType:blob.type||"image/jpeg"}}]);
+    return r.response.text();
+  };
+  window.dispatchEvent(new Event("ai-ready"));
+}catch(e){console.warn("AI init failed",e);window.dispatchEvent(new Event("ai-failed"));}
 </script>
 </body>
 </html>
