@@ -313,7 +313,7 @@ var LSKEY="disney-plan-v5";
 var seq=0;
 function nid(){return "i"+Date.now().toString(36)+(seq++);}
 function defaults(){return [
-  {id:"p0",kind:"other",title:"開園・入園",time:"09:00",dur:30,note:"公式カレンダー上は9:00〜21:00"},
+  {id:"p0",kind:"other",area:"wb",title:"開園・入園",time:"09:00",dur:30,note:"公式カレンダー上は9:00〜21:00"},
   {id:"a1",kind:"meal",title:"ランチ",time:"09:30",dur:30,note:""},
   {id:"a2",kind:"dpa",title:"モンスターズ・インク\"ライド&ゴーシーク!\"",area:"tm",time:"10:30",dur:30,note:"DPA"},
   {id:"s1",kind:"show",title:"ニューイヤーズ・グリーティング",time:"11:20",dur:25,note:"1/1〜1/11の限定。去年の実績は11:20と15:25の1日2回（今年の時間は予想）"},
@@ -376,7 +376,7 @@ function move(i,dir){
 
 function card(it,i){
   var row=h("li","row k-"+it.kind);
-  var useArea=it.area&&it.kind!=="show"&&AREAS[it.area];
+  var useArea=it.area&&AREAS[it.area];
   if(useArea){row.setAttribute("data-area",it.area);row.style.setProperty("--ac",AREAS[it.area].c);}
   var closedNow=it.kind==="meal"?isRClosed(it.title):(it.kind!=="show"&&isClosed(it.title));
   var tm=h("div","time"+(it.time?"":" tbd"),it.time||"時間未定");
@@ -556,7 +556,7 @@ function syncKind(){
   $("w-att").style.display=isAtt?"":"none";
   var custom=$("f-att").value==="__custom";
   $("w-title").style.display=(!isAtt||custom)?"":"none";
-  $("w-area").style.display=(k==="other"||custom)?"":"none";
+  $("w-area").style.display=(k==="other"||k==="show"||custom||(k==="meal"&&$("f-att").value==="__tbd"))?"":"none";
   $("l-title").textContent=isAtt?"名前（入力）":"タイトル";
 }
 $("f-kind").addEventListener("change",function(){buildAtt();$("f-att").value="";syncKind();});
@@ -566,7 +566,7 @@ $("f-att").addEventListener("change",function(){
     $("f-title").value=v;
     var src=$("f-kind").value==="meal"?REST:ATTR;for(var i=0;i<src.length;i++){if(src[i].n===v){$("f-area").value=src[i].a;}}
   }else if(v==="__custom"){$("f-title").value="";}
-  else if(v==="__tbd"){var cur0=$("f-title").value;var known=REST.some(function(r){return r.n===cur0;});if(!cur0||known)$("f-title").value="食事";$("f-area").value="";}
+  else if(v==="__tbd"){var cur0=$("f-title").value;var known=REST.some(function(r){return r.n===cur0;});if(!cur0||known){$("f-title").value="食事";$("f-area").value="";}}
   syncKind();
 });
 $("add").addEventListener("click",function(){openSheet(null);});
@@ -583,8 +583,6 @@ $("f-save").addEventListener("click",function(){
   var kk=$("f-kind").value;
   if((kk==="dpa"||kk==="ride"||kk==="meal")&&$("f-att").value===""){$("f-att").focus();$("f-att").style.borderColor="#d6403f";return;}
   $("f-att").style.borderColor="";
-  if(kk==="meal"&&$("f-att").value==="__tbd")$("f-area").value="";
-  if(kk==="show")$("f-area").value="";
   var o=clean({id:editing==null?nid():state[cur][editing].id,kind:$("f-kind").value,area:$("f-area").value,title:$("f-title").value.trim(),time:$("f-time").value,dur:$("f-dur").value,note:$("f-note").value.trim()});
   if(editing==null)state[cur].push(o);else state[cur][editing]=o;
   sortTimed(state[cur]);
