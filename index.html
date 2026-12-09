@@ -46,7 +46,8 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .ev .et{font-size:11px;font-weight:700;color:var(--k);font-variant-numeric:tabular-nums}
 .ev .en{font-size:13px;font-weight:700;line-height:1.3;word-break:break-word}
 .ev .eb{font-size:10.5px;color:var(--sub)}
-.ev.tiny{padding:1px 7px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.ev.tiny{padding:0 6px;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.ev.tiny .et{font-size:10px}
 .ev.tiny .en{font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .ev.closed{outline:2px solid #d6403f;outline-offset:-2px}
 .ev.flash{animation:fl .6s ease}
@@ -144,28 +145,34 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .mapbox .mlist{font-size:12.5px;margin-top:8px;line-height:1.7}
 @keyframes pulse{0%{r:7;opacity:.9}100%{r:18;opacity:0}}
 .pulse{animation:pulse 1.4s ease-out infinite}
+.hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 2px 2px!important}
+.hd h1{font-size:18px!important;margin-right:auto!important}
+.hd .chip{margin-top:0!important;font-size:11px}
+.nav{padding:6px 0 6px!important}
+.nav button{padding:7px 0!important;font-size:14px!important}
+#grid{margin-top:4px!important}
+.fab.inhd{position:static!important;padding:4px 10px!important;font-size:12px!important;box-shadow:none!important;border-radius:99px!important}
 footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-height:1.7}
 </style>
 
 <div class="wrap">
-  <header>
-    <h1>✨ Disney Day Plan</h1>
-    <div class="sub">東京ディズニーランド ｜ 2人のスケジュール</div>
+  <header class="hd">
+    <h1>✨ Disney Plan</h1>
     <span class="chip" id="sync">接続中…</span>
-    <a class="chip" id="sh-line" href="#" target="_blank" rel="noopener" style="background:#06c755;color:#fff;border-color:#06c755;text-decoration:none;margin-left:6px">LINEで相手に送る</a>
-    <button class="chip" id="sh-copy" type="button" style="cursor:pointer;margin-left:4px;background:var(--card)">🔗 URLコピー</button>
+    <a class="chip" id="sh-line" href="#" target="_blank" rel="noopener" style="background:#06c755;color:#fff;border-color:#06c755;text-decoration:none">LINEで送る</a>
+    <button class="chip" id="sh-copy" type="button" style="cursor:pointer;background:var(--card)">🔗 URL</button>
   </header>
 
   <div class="nav"><button id="nv-plan" aria-pressed="true">📅 予定</button><button id="nv-menu" aria-pressed="false">🍴 メニュー検索</button></div>
   <div id="v-plan">
   <div class="tabs" role="tablist" id="tabs" style="display:none"></div>
-  <div class="hint">📅 Googleカレンダーのように、予定の長さどおりに並び、空き時間は空白になります。<br>✋ <b>長押しして上下にドラッグ</b>で好きな時間に移動（5分単位）。<br>👆 <b>右スワイプ＝次の予定と中身を入れ替え</b>／<b>左スワイプ＝前の予定と入れ替え</b>（時間はそのまま）。タップで編集。ショーは時間固定。</div>
-  <div class="notice" id="notice"></div>
-
-  <div class="legend" id="legend"></div>
+  <div id="grid"></div>
   <div class="tbd-h" id="tbd-h" hidden>時間未定</div>
   <ul id="list"></ul>
-  <div id="grid"></div>
+  <div class="hint" style="margin-top:12px">📅 Googleカレンダーのように、予定の長さどおりに並び、空き時間は空白になります。<br>✋ <b>長押しして上下にドラッグ</b>で好きな時間に移動（5分単位）。<br>👆 <b>右スワイプ＝次の予定と中身を入れ替え</b>／<b>左スワイプ＝前の予定と入れ替え</b>（時間はそのまま）。タップで編集。ショーは時間固定。</div>
+  <div class="notice" id="notice"></div>
+
+  <div class="legend" id="legend" style="margin-bottom:10px"></div>
   <div class="closed-box"><h3>🚧 休止中のアトラクション（この日は乗れません）</h3><ul id="closed"></ul>
     <h3 style="margin-top:14px">🍽 休止中のレストラン</h3><ul id="closedR"></ul>
     <div style="font-size:11px;color:var(--sub);margin-top:8px">公式の休止情報（2026/12/8時点）より。変更される場合があります。</div></div>
@@ -529,7 +536,7 @@ function bindSwipe(c,it,i){
   c.addEventListener("pointercancel",function(e){end(e,true);});
 }
 
-var PPM=1.8; /* px per minute */
+var PPM=1.0; /* px per minute, set to fit one screen */
 function gridRange(items){
   var lo=9*60,hi=21*60;
   items.forEach(function(it){if(!it.time)return;var m=toMin(it.time);lo=Math.min(lo,Math.floor(m/60)*60);hi=Math.max(hi,Math.ceil((m+Math.max(it.dur||0,15))/60)*60);});
@@ -544,6 +551,9 @@ function layoutCols(ev){
 function renderGrid(){
   var items=state[cur],grid=$("grid");grid.textContent="";
   var R=gridRange(items),lo=R[0],hi=R[1];
+  var g0=grid.getBoundingClientRect(),navH=($("nv-plan").parentNode.getBoundingClientRect().height||44);
+  var avail=Math.max(360,(window.innerHeight||700)-(g0.top+window.scrollY)-14);
+  PPM=Math.max(0.7,Math.min(1.8,avail/(hi-lo)));
   grid.style.height=((hi-lo)*PPM+10)+"px";
   for(var m=lo;m<=hi;m+=30){
     var y=(m-lo)*PPM+4;
@@ -551,26 +561,26 @@ function renderGrid(){
     if(m%60===0){var lb=h("div","hlab",(m/60)+":00");lb.style.top=y+"px";grid.appendChild(lb);}
   }
   var ev=[];
-  items.forEach(function(it,i){if(!it.time)return;var s0=toMin(it.time),d=Math.max(it.dur||0,10);ev.push({it:it,i:i,s:s0,e:s0+d});});
+  items.forEach(function(it,i){if(!it.time)return;var s0=toMin(it.time),d=Math.max(it.dur||0,Math.ceil(18/PPM));ev.push({it:it,i:i,s:s0,e:s0+d});});
   layoutCols(ev);
   /* free-time labels */
   var busy=ev.map(function(x){return [x.s,x.e];}).sort(function(a,b){return a[0]-b[0];}),cursor=lo;
-  busy.forEach(function(b){if(b[0]-cursor>=45)addFree(cursor,b[0]);cursor=Math.max(cursor,b[1]);});
+  busy.forEach(function(b){if(b[0]-cursor>=40)addFree(cursor,b[0]);cursor=Math.max(cursor,b[1]);});
   if(hi-cursor>=45)addFree(cursor,hi);
   function addFree(a,b){var f=h("div","free","空き "+toHM(a)+"〜"+toHM(b));f.style.top=((a-lo)*PPM+4)+"px";f.style.height=((b-a)*PPM)+"px";grid.appendChild(f);}
   ev.forEach(function(x){
     var it=x.it,i=x.i,hgt=(x.e-x.s)*PPM;
     var useArea=it.area&&AREAS[it.area];
     var closedNow=it.kind==="meal"?isRClosed(it.title):(it.kind!=="show"&&isClosed(it.title));
-    var c=h("div","ev k-"+it.kind+(hgt<44?" tiny":"")+(flashIds.indexOf(it.id)>=0?" flash":"")+(closedNow?" closed":""));
+    var c=h("div","ev k-"+it.kind+(hgt<40?" tiny":"")+(flashIds.indexOf(it.id)>=0?" flash":"")+(closedNow?" closed":""));
     if(useArea)c.style.setProperty("--k",AREAS[it.area].c);
     var W="(100% - 48px)";
-    c.style.top=((x.s-lo)*PPM+4)+"px";c.style.height=Math.max(hgt-2,20)+"px";
+    c.style.top=((x.s-lo)*PPM+4)+"px";c.style.height=Math.max(hgt-2,16)+"px";
     c.style.left="calc(48px + "+W+" * "+(x.col/x.n)+")";c.style.width="calc("+W+" / "+x.n+" - 3px)";
-    c.appendChild(h("div","et",it.time+(it.dur?"〜"+toHM(x.s+it.dur):"")));
+    c.appendChild(h("div","et",hgt<40?it.time:it.time+(it.dur?"〜"+toHM(x.s+it.dur):"")));
     c.appendChild(h("div","en",(closedNow?"⚠休止 ":"")+(it.title||"（無題）")));
-    if(hgt>=64)c.appendChild(h("div","eb",KINDS[it.kind]+(useArea?"・"+AREAS[it.area].n:"")));
-    if(hgt>=96&&it.note)c.appendChild(h("div","eb",it.note));
+    if(hgt>=58)c.appendChild(h("div","eb",KINDS[it.kind]+(useArea?"・"+AREAS[it.area].n:"")));
+    if(hgt>=90&&it.note)c.appendChild(h("div","eb",it.note));
     if(it.kind==="show")c.appendChild(h("span","lock","🔒"));
     bindGrid(c,it,i,x.s,lo);
     grid.appendChild(c);
@@ -772,6 +782,7 @@ function setView(v){
   $("nv-plan").setAttribute("aria-pressed",String(!m));$("nv-menu").setAttribute("aria-pressed",String(m));
   $("add").style.display=m?"none":"";
   if(m&&!MENU)loadMenu();
+  if(!m)renderGrid();
 }
 $("nv-plan").addEventListener("click",function(){setView("plan");try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}});
 $("nv-menu").addEventListener("click",function(){setView("menu");try{location.hash="menu";}catch(e){}});
@@ -1036,6 +1047,9 @@ function applyPendingFav(){
   var t=$("m-count");t.textContent=(added?"✅ 送られてきたブックマークを"+added+"件追加しました":"送られてきたブックマークはすべて登録済みです")+"（★"+favs.length+"件）";
 }
 window.addEventListener("hashchange",takeFavHash);
+window.addEventListener("load",function(){if(!$("v-plan").hidden)renderGrid();});try{document.fonts&&document.fonts.ready.then(function(){if(!$("v-plan").hidden)renderGrid();});}catch(e){}
+(function(){var a=$("add");a.classList.add("inhd");a.textContent="＋ 予定";var hd=document.querySelector(".hd");if(hd)hd.appendChild(a);})();
+var rzT=null;window.addEventListener("resize",function(){clearTimeout(rzT);rzT=setTimeout(function(){if(!busy&&!$("v-plan").hidden)renderGrid();},200);});
 if(!takeFavHash()&&location.hash==="#menu")setView("menu");
 })();
 </script>
