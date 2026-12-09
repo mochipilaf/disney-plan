@@ -154,6 +154,12 @@ h1{font-size:22px;margin:0;letter-spacing:.02em}
 .fab.inhd{position:static!important;padding:4px 10px!important;font-size:12px!important;box-shadow:none!important;border-radius:99px!important}
 .tapmark{position:absolute;left:48px;right:2px;border-radius:9px;background:var(--accent);opacity:.25;pointer-events:none}
 #grid{cursor:pointer}
+.wt{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:#e0712b;border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.wt.low{background:#2e9e5b}.wt.mid{background:#e0a21b}.wt.hi{background:#d6403f}.wt.off{background:#888}
+.wt.dpa{background:#3b4cca}.wt.dpa.sold{background:#888}
+.livebar{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--sub);margin:2px 2px 0}
+.livebar a{color:var(--sub)}
+.livebar button{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:8px;font-size:10.5px;padding:1px 7px;cursor:pointer}
 footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-height:1.7}
 </style>
 
@@ -167,6 +173,7 @@ footer{font-size:11px;color:var(--sub);text-align:center;margin-top:18px;line-he
 
   <div class="nav"><button id="nv-plan" aria-pressed="true">📅 予定</button><button id="nv-menu" aria-pressed="false">🍴 メニュー検索</button></div>
   <div id="v-plan">
+  <div class="livebar" id="livebar"><span id="live-t">⏱ 待ち時間を取得中…</span><button type="button" id="live-r">更新</button><span style="margin-left:auto">Powered by <a href="https://themeparks.wiki/" target="_blank" rel="noopener">ThemeParks.wiki</a></span></div>
   <div class="tabs" role="tablist" id="tabs" style="display:none"></div>
   <div id="grid"></div>
   <div class="tbd-h" id="tbd-h" hidden>時間未定</div>
@@ -319,6 +326,7 @@ var ATTR=[
  {n:"ドナルドのボート",a:"tt"},
  {n:"ミッキーの家とミート・ミッキー",a:"tt"},
  {n:"ミニーの家",a:"tt"},
+ {n:"グーフィーのペイント＆プレイハウス",a:"tt"},
  {n:"スター・ツアーズ：ザ・アドベンチャーズ・コンティニュー",a:"tm"},
  {d:1,n:"モンスターズ・インク\"ライド&ゴーシーク!\"",a:"tm"},
  {n:"スティッチ・エンカウンター",a:"tm"},
@@ -550,6 +558,53 @@ function layoutCols(ev){
   ev.forEach(function(x){if(!g||x.s>=gEnd){g=[];groups.push(g);gEnd=x.e;}g.push(x);gEnd=Math.max(gEnd,x.e);});
   groups.forEach(function(gr){var cols=[];gr.forEach(function(x){var c=0;while(cols[c]!=null&&cols[c]>x.s)c++;cols[c]=x.e;x.col=c;});gr.forEach(function(x){x.n=cols.length;});});
 }
+/* ===== live wait times (ThemeParks.wiki) ===== */
+var LIVE={},LIVE_AT=0,LIVE_OK=false;
+var WMAP=[[/Mark Twain/,"マークトウェイン"],[/Beaver Brothers/,"ビーバーブラザーズ"],[/Stitch Encounter/,"スティッチ・エンカウンター"],[/Tom Sawyer/,"トム・ソーヤ"],[/small world/,"スモールワールド"],[/Castle Carrousel/,"キャッスルカルーセル"],[/Donald's Boat/,"ドナルドのボート"],[/PhilharMagic/,"フィルハーマジック"],[/Monsters, Inc/,"モンスターズ・インク"],[/Tiki Room/,"チキルーム"],[/Star Tours/,"スター・ツアーズ"],[/Gadget/,"ゴーコースター"],[/Pirates of the Caribbean/,"カリブの海賊"],[/Minnie's House/,"ミニーの家"],[/Pinocchio/,"ピノキオ"],[/Western River/,"ウエスタンリバー鉄道"],[/Roger Rabbit/,"ロジャーラビット"],[/Goofy's Paint/,"グーフィーのペイント"],[/Dumbo/,"ダンボ"],[/Country Bear/,"カントリーベア"],[/Haunted Mansion/,"ホーンテッドマンション"],[/Chip 'n Dale/,"チップとデール"],[/Snow White/,"白雪姫"],[/Hunny Hunt/,"ハニーハント"],[/Baymax/,"ベイマックス"],[/Omnibus/,"オムニバス"],[/Alice's Tea/,"アリスのティーパーティー"],[/Splash Mountain/,"スプラッシュ・マウンテン"],[/Jungle Cruise/,"ジャングルクルーズ"],[/Big Thunder/,"ビッグサンダー"],[/Peter Pan/,"ピーターパン"],[/Beauty and the Beast/,"美女と野獣"],[/Fairy Tale Hall/,"フェアリーテイル・ホール"],[/Swiss Family/,"スイスファミリー"]];
+function liveFor(title){
+  if(!title)return null;
+  for(var k in LIVE){if(title.indexOf(k)>=0)return LIVE[k];}
+  return null;
+}
+function waitBadge(title,isDpa,short){
+  if(!LIVE_OK)return null;
+  var L=liveFor(title);if(!L)return null;
+  var span=document.createElement("span");
+  if(L.status!=="OPERATING"){span.className="wt off";span.textContent=L.status==="DOWN"?"一時休止":"休止/案内終了";return span;}
+  if(isDpa&&L.dpa){
+    var b=document.createElement("span");b.className="wt dpa"+(L.dpa.state==="AVAILABLE"?"":" sold");
+    b.textContent=L.dpa.state==="AVAILABLE"?("DPA販売中"+(L.dpa.price&&!short?" ¥"+L.dpa.price:"")):"DPA売切";
+    if(L.wait==null)return b;
+    var w=document.createElement("span");w.appendChild(waitSpan(L.wait,short));w.appendChild(b);return w;
+  }
+  if(L.wait==null)return null;
+  return waitSpan(L.wait,short);
+}
+function waitSpan(m,short){var s2=document.createElement("span");s2.className="wt "+(m<=15?"low":m<=40?"mid":"hi");s2.textContent=(short?"⏱":"⏱ 待ち")+m+"分";return s2;}
+function fetchLive(){
+  var t=$("live-t");
+  fetch("https://api.themeparks.wiki/v1/entity/3cc919f1-d16d-43e0-8c3f-1dd269bd1a42/live",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+    var L=(j&&j.liveData)||[],map={},latest=0;
+    L.forEach(function(x){
+      if(x.entityType!=="ATTRACTION")return;
+      var jp=null;for(var i=0;i<WMAP.length;i++){if(WMAP[i][0].test(x.name)){jp=WMAP[i][1];break;}}
+      if(!jp)return;
+      var q=x.queue||{},sb=q.STANDBY,pr=q.PAID_RETURN_TIME;
+      map[jp]={status:x.status,wait:sb&&typeof sb.waitTime==="number"?sb.waitTime:null,dpa:pr?{state:pr.state,price:pr.price&&pr.price.amount}:null};
+      var u=Date.parse(x.lastUpdated||"");if(u>latest)latest=u;
+    });
+    LIVE=map;LIVE_AT=latest||Date.now();
+    var fresh=(Date.now()-LIVE_AT)<45*60*1000,anyOpen=Object.keys(map).some(function(k){return map[k].status==="OPERATING";});
+    LIVE_OK=fresh&&anyOpen;
+    var d=new Date(LIVE_AT);
+    t.textContent=LIVE_OK?("⏱ 現在の待ち時間（"+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" 更新）"):"⏱ 待ち時間：いまは営業時間外です";
+    if(!busy&&!$("v-plan").hidden)renderGrid();
+  }).catch(function(){t.textContent="⏱ 待ち時間を取得できませんでした";});
+}
+$("live-r").addEventListener("click",fetchLive);
+fetchLive();setInterval(function(){if(!document.hidden)fetchLive();},5*60*1000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-LIVE_AT>4*60*1000)fetchLive();});
+
 function renderGrid(){
   var items=state[cur],grid=$("grid");grid.textContent="";
   var R=gridRange(items),lo=R[0],hi=R[1];
@@ -580,7 +635,10 @@ function renderGrid(){
     c.style.top=((x.s-lo)*PPM+4)+"px";c.style.height=Math.max(hgt-2,16)+"px";
     c.style.left="calc(48px + "+W+" * "+(x.col/x.n)+")";c.style.width="calc("+W+" / "+x.n+" - 3px)";
     c.appendChild(h("div","et",hgt<40?it.time:it.time+(it.dur?"〜"+toHM(x.s+it.dur):"")));
-    c.appendChild(h("div","en",(closedNow?"⚠休止 ":"")+(it.title||"（無題）")));
+    var en=h("div","en",(closedNow?"⚠休止 ":"")+(it.title||"（無題）"));
+    var wb=null;if(it.kind==="dpa"||it.kind==="ride"){wb=waitBadge(it.title,it.kind==="dpa",hgt<40);}
+    c.appendChild(en);
+    if(wb){if(hgt<40)c.appendChild(wb);else en.appendChild(wb);}
     if(hgt>=58)c.appendChild(h("div","eb",KINDS[it.kind]+(useArea?"・"+AREAS[it.area].n:"")));
     if(hgt>=90&&it.note)c.appendChild(h("div","eb",it.note));
     if(it.kind==="show")c.appendChild(h("span","lock","🔒"));
@@ -699,7 +757,7 @@ function buildAtt(){
   var o=document.createElement("option");o.value="";o.textContent="選んでください";at.appendChild(o);
   Object.keys(AREAS).forEach(function(ar){
     var g=document.createElement("optgroup");g.label=AREAS[ar].n;var n=0;
-    src.forEach(function(a){if(a.a!==ar||(dpa&&!a.d))return;var op=document.createElement("option");op.value=a.n;op.textContent=a.n+(chk(a.n)?"（休止中）":"");if(chk(a.n))op.disabled=true;g.appendChild(op);n++;});
+    src.forEach(function(a){if(a.a!==ar||(dpa&&!a.d))return;var op=document.createElement("option");op.value=a.n;op.textContent=a.n+(chk(a.n)?"（休止中）":"")+((!meal&&LIVE_OK&&liveFor(a.n)&&liveFor(a.n).status==="OPERATING"&&liveFor(a.n).wait!=null)?"　⏱"+liveFor(a.n).wait+"分":"");if(chk(a.n))op.disabled=true;g.appendChild(op);n++;});
     if(n)at.appendChild(g);
   });
   if(meal){var t=document.createElement("option");t.value="__tbd";t.textContent="お店はまだ決めてない";at.appendChild(t);}
